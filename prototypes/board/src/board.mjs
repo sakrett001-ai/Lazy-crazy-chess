@@ -30,12 +30,13 @@ const hash=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),1
 function fallback(message){$('#loading').hidden=true;$('#fallback').hidden=false;$('#fallback').textContent=message+'. Обновите страницу или откройте файл в свежей версии Chrome, Edge или Firefox.';window.livingChess={ready:false,fallback:message};}
 
 // Models built into the page: inline base64 (gzipped when data-encoding
-// says so) or, in the hosted build, a gzipped file next to the page
-// (data-src), so the page stays under the hosting size limit.
+// says so) or, in the hosted build, a file next to the page (data-src; a
+// base64 text file when data-text says so), so the page stays under the
+// hosting size limit.
 async function assetBytes(id,marker){
  const node=$('#'+id);if(!node)return null;
  let bytes;
- if(node.dataset.src){const r=await fetch(node.dataset.src);if(!r.ok)throw Error('Не загрузилась модель '+node.dataset.src);bytes=new Uint8Array(await r.arrayBuffer());}
+ if(node.dataset.src){const r=await fetch(node.dataset.src);if(!r.ok)throw Error('Не загрузилась модель '+node.dataset.src);bytes=node.dataset.text==='base64'?Uint8Array.from(atob((await r.text()).trim()),c=>c.charCodeAt(0)):new Uint8Array(await r.arrayBuffer());}
  else{const embedded=node.textContent.trim();if(!embedded||embedded===marker)return null;bytes=Uint8Array.from(atob(embedded),c=>c.charCodeAt(0));}
  if(node.dataset.encoding!=='gzip')return bytes;
  return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());

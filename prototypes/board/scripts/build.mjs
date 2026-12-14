@@ -48,13 +48,14 @@ console.log(`Motion lab: ${(Buffer.byteLength(labHtml)/1048576).toFixed(1)} MiB,
 
 // Optional hosted build: `node scripts/build.mjs --web <dir>` writes the page
 // body without the document skeleton, with the pawn gzipped inline so the
-// page stays under 16 MB; the rook and its props go next to it as
-// white-rook.glb and white-rook-props.glb (data-src, same address).
+// page stays under 16 MB; the rook and its props go next to it as gzipped
+// base64 text, white-rook.txt and white-rook-props.txt (data-src, same
+// address; the hosting serves text files, not .glb).
 const web=process.argv.indexOf('--web');
 if(web>0){
  const dir=path.resolve(process.argv[web+1]);await mkdir(dir,{recursive:true});
- const page=assembled.replace(/<script id="(rook-data|rook-props-data)"[^>]*>[^<]*<\/script>/g,(_,id)=>`<script id="${id}" type="application/octet-stream" data-src="${id==='rook-data'?'white-rook.glb':'white-rook-props.glb'}"></script>`);
- await Promise.all([writeFile(path.join(dir,'white-rook.glb'),rook),writeFile(path.join(dir,'white-rook-props.glb'),rookProps)]);
+ const page=assembled.replace(/<script id="(rook-data|rook-props-data)"[^>]*>[^<]*<\/script>/g,(_,id)=>`<script id="${id}" type="application/octet-stream" data-encoding="gzip" data-text="base64" data-src="${id==='rook-data'?'white-rook.txt':'white-rook-props.txt'}"></script>`);
+ await Promise.all([writeFile(path.join(dir,'white-rook.txt'),gz(rook)),writeFile(path.join(dir,'white-rook-props.txt'),gz(rookProps))]);
  const title=page.match(/<title>.*?<\/title>/)[0],style=page.match(/<style>[\s\S]*?<\/style>/)[0],body=page.match(/<body>([\s\S]*)<\/body>/)[1];
  const out=`${title}\n${style}\n${body}`;
  await writeFile(path.join(dir,'index.html'),out);
