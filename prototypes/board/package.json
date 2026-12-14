@@ -19,7 +19,8 @@
     "verify:strikes": "node scripts/verify-strikes.mjs",
     "verify:smooth": "node scripts/verify-smooth.mjs",
     "verify:armor": "node scripts/verify-armor.mjs",
-    "render:duel": "node scripts/render-duel.mjs"
+    "render:duel": "node scripts/render-duel.mjs",
+    "verify:rook": "node scripts/verify-rook.mjs"
   },
   "dependencies": {
     "@fontsource/oswald": "5.3.0",

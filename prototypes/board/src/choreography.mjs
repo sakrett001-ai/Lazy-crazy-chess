@@ -180,3 +180,45 @@ export function captureAt(plan,t){
   phase:CAPTURE_PHASES.filter(p=>t>=p.start&&t<p.end).map(p=>p.name)
  };
 }
+
+// Turning on the spot by stepping: the holder turns from y0 to y1 over u
+// 0..1 while each foot stays planted where it stood and steps round in its
+// turn (left first when turning to the left), both feet by the same angle. rest: the feet's rest
+// positions in the model frame ({L,R:[x,y,z]}). Returns the feet of a
+// motion.mjs layer for the holder at yaw(u).
+export function turnSteps(y0,y1,u,rest,{lift=.1}={}){
+ // An even number of steps, each foot turning at most 90° a step.
+ const delta=y1-y0,n=2*Math.max(1,Math.ceil(Math.abs(delta)/(Math.PI/2)-1e-9)),yaw=y0+delta*smooth(u,0,1);
+ const first=delta>=0?'L':'R',second=first==='L'?'R':'L';
+ const feet={};
+ for(const side of ['L','R']){
+  // Steps of this foot: j = 0, 2, … for the first foot, 1, 3, … for the other.
+  let angle=y0,up=0;
+  for(let j=side===first?0:1;j<n;j+=2){
+   const a=j/n,b=(j+1)/n,to=y0+delta*Math.min(1,2*Math.floor(j/2+1)/n);
+   if(u>=b){angle=to;continue;}
+   if(u>a){const k=smooth(u,a,b);angle=angle+(to-angle)*k;up=lift*Math.sin(Math.PI*(u-a)/(b-a));}
+   break;
+  }
+  const r=rest[side],phi=angle-yaw,c=Math.cos(phi),s=Math.sin(phi);
+  feet[side]={offset:[r[0]*c+r[2]*s-r[0],up,-r[0]*s+r[2]*c-r[2]],yaw:phi,pitch:-.3*up};
+ }
+ return{yaw,feet};
+}
+
+// Walking pace of a figure in full kit (hammer and tower shield carried):
+// it speeds up and slows down over RAMP seconds (smoothstep in speed, so the
+// acceleration has no jumps) and walks at WALK m/s between; a short way
+// never reaches the full pace. Returns the duration T of a walk of D m and,
+// at time t into it, the distance covered s and the acceleration (m/s²).
+export const WALK=1.4,RAMP=1;
+export function pace(D,t,{speed=WALK,ramp=RAMP}={}){
+ const ta=Math.min(ramp,D/speed),v=D/ta>speed?speed:D/ta,T=D/v+ta;
+ const up=x=>ta*(x**3-x**4/2),rate=x=>6*x*(1-x)/ta;
+ if(!(t>0))return{T,s:0,accel:0,speed:0};
+ if(t>=T)return{T,s:D,accel:0,speed:0};
+ if(t<ta){const x=t/ta;return{T,s:v*up(x),accel:v*rate(x),speed:v*x*x*(3-2*x)};}
+ if(t>T-ta){const y=(T-t)/ta;return{T,s:D-v*up(y),accel:-v*rate(y),speed:v*y*y*(3-2*y)};}
+ return{T,s:v*ta/2+v*(t-ta),accel:0,speed:v};
+}
+

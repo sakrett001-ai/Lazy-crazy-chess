@@ -4,8 +4,9 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {createGame,PRESETS,coords,FILES} from './game.mjs';
 import {engagements,fencingAction,STATE_LABELS} from './behavior.mjs';
-import {planCapture,captureAt,CAPTURE_DURATION,CAPTURE_PHASES,HIT_TIME,headingTo,lerpAngle,wrapAngle,rotate,strikeLayer,travel,walkLayer,idleLayer,victimHitLayer} from './choreography.mjs';
+import {planCapture,captureAt,CAPTURE_DURATION,CAPTURE_PHASES,HIT_TIME,headingTo,lerpAngle,wrapAngle,rotate,strikeLayer,travel,walkLayer,idleLayer,victimHitLayer,turnSteps,pace} from './choreography.mjs';
 import {createPawnFactory,createToken} from './actors.mjs';
+import {createFigureFactory} from './figures.mjs';
 import {createLandscape} from './landscape.mjs';
 import {readMotionSource} from './mocap/library.mjs';
 import {sampleAlong,sampleClip,sampleArms,scaleLayer,centerPoints,turnHead} from './mocap/format.mjs';
@@ -28,20 +29,31 @@ const hash=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),1
 
 function fallback(message){$('#loading').hidden=true;$('#fallback').hidden=false;$('#fallback').textContent=message+'. Обновите страницу или откройте файл в свежей версии Chrome, Edge или Firefox.';window.livingChess={ready:false,fallback:message};}
 
-async function modelBytes(){
- const embedded=$('#model-data')?.textContent.trim();
- if(!embedded||embedded==='/*MODEL*/')throw Error('В сборке нет модели пешки');
- const bytes=Uint8Array.from(atob(embedded),c=>c.charCodeAt(0));
- // The hosted build embeds the model gzipped to fit the page size limit.
- if($('#model-data').dataset.encoding!=='gzip')return bytes;
+// Models built into the page: inline base64 (gzipped when data-encoding
+// says so) or, in the hosted build, a gzipped file next to the page
+// (data-src), so the page stays under the hosting size limit.
+async function assetBytes(id,marker){
+ const node=$('#'+id);if(!node)return null;
+ let bytes;
+ if(node.dataset.src){const r=await fetch(node.dataset.src);if(!r.ok)throw Error('Не загрузилась модель '+node.dataset.src);bytes=new Uint8Array(await r.arrayBuffer());}
+ else{const embedded=node.textContent.trim();if(!embedded||embedded===marker)return null;bytes=Uint8Array.from(atob(embedded),c=>c.charCodeAt(0));}
+ if(node.dataset.encoding!=='gzip')return bytes;
  return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+}
+async function modelBytes(){
+ const bytes=await assetBytes('model-data','/*MODEL*/');
+ if(!bytes)throw Error('В сборке нет модели пешки');
+ // The white rook (prototypes/white-rook) is optional: without it the rooks stay stand-ins.
+ const rig=$('#rook-rig')?.textContent.trim();
+ const [rook,props]=rig&&rig!=='/*ROOK_RIG*/'?await Promise.all([assetBytes('rook-data','/*ROOK*/'),assetBytes('rook-props-data','/*ROOK_PROPS*/')]):[null,null];
+ return{bytes,rook:rook&&{bytes:rook,props,rig:JSON.parse(rig)}};
 }
 
 let renderer;
 try{renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});}catch{fallback('WebGL недоступен');}
 if(renderer)modelBytes().then(init).catch(error=>{console.error(error);fallback(error.message||'Ошибка загрузки');});
 
-async function init(bytes){
+async function init({bytes,rook:rookData}){
  const stage=$('#stage');
  renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
@@ -101,12 +113,17 @@ async function init(bytes){
  loader.register(parser=>{parser.textureLoader=new THREE.TextureLoader(parser.options.manager);return{name:'image-element-textures'};});
  const gltf=await new Promise((resolve,reject)=>loader.parse(bytes.buffer,'',resolve,reject));
  const createPawn=createPawnFactory({gltf,ground});
+ // The white rook modelled in Blender (prototypes/white-rook), when built in.
+ const parse=data=>new Promise((resolve,reject)=>loader.parse(data.buffer.slice(data.byteOffset,data.byteOffset+data.byteLength),'',resolve,reject));
+ const createRook=rookData?createFigureFactory({gltf:await parse(rookData.bytes),props:rookData.props?await parse(rookData.props):null,rig:rookData.rig,ground,type:'r'}):null;
 
  // Reach measurements on the real skinned model, once.
  const probe=createPawn({id:'probe',color:'w'});
  const thrust=[];for(let t=0;t<=4.0001;t+=.05){const {tip}=probe.probe('Spear_Study',t);thrust.push({t,x:tip[0],z:tip[2]});}
  const peak=thrust.reduce((a,b)=>b.z>a.z?b:a);
  const shield=probe.shieldFront('Shield_Brace',2);
+ // A figure's gait is the pawn's scaled to its legs.
+ const pawnLeg=(probe.rig.legs.L.a+probe.rig.legs.L.b+probe.rig.legs.R.a+probe.rig.legs.R.b)/2;
  probe.dispose();
  // A fencing thrust is aimed at the partner's braced shield and stops at
  // its face: yaw offset and clip time for a partner at this distance.
@@ -128,10 +145,11 @@ async function init(bytes){
  let game,actors=new Map(),yaws=new Map(),eng=new Map(),scene_=null,clock=0,speed=1,selected=null,legal=[],lastMove=null,manual=false,autoTimer=null,frameIndex=0,history=[],fromStart=false;
  const byId=id=>game.pieces.find(p=>p.id===id);
  function spawn(piece){
-  const actor=piece.type==='p'?createPawn({id:piece.id,color:piece.color,grounded:true}):createToken(piece,ground);
+  const actor=piece.type==='p'?createPawn({id:piece.id,color:piece.color,grounded:true}):createRook&&piece.type==='r'&&piece.color==='w'?createRook({id:piece.id,color:piece.color,grounded:true}):createToken(piece,ground);
   scene.add(actor.object);actors.set(piece.id,actor);
   const [x,z]=world(piece.square);yaws.set(piece.id,forwardYaw(piece.color));actor.place({x,z,yaw:forwardYaw(piece.color)});
   if(actor.kind==='pawn')actor.pose('Guard_Breath',hash(piece.id)*6);
+  if(actor.kind==='figure')actor.pose('stance',0,idleLayer(clock,hash(piece.id)),{carry:0});
   return actor;
  }
  function load(name){
@@ -157,6 +175,11 @@ async function init(bytes){
  function idle(piece,actor,dt,force){
   const e=eng.get(piece.id),target=e?.target?byId(e.target):null;
   const [x,z]=world(piece.square);
+  // A modelled figure keeps its facing (it turns only by stepping, on a
+  // move) and sways in its stance, props standing on the ground.
+  if(actor.kind==='figure'){actor.place({x,z,yaw:yaws.get(piece.id)});
+   if(!force&&(frameIndex+Math.floor(hash(piece.id)*4))%4!==0)return;
+   actor.pose('stance',clock,idleLayer(clock,hash(piece.id)),{carry:0});return;}
   let desired=target?headingTo([x,z],world(target.square)):forwardYaw(piece.color),fence=null;
   // A recorded exchange (motion.duel) drives two pawns fencing each other:
   // body from the recording, spear and shield timed to its blows.
@@ -489,8 +512,34 @@ async function init(bytes){
  // Scenes for a played move. Each part is an absolute function of time.
  // A pawn walks to its square: steps with planted feet, a lean into the
  // start and back on braking. Other figures are stand-ins and glide.
+ // A modelled figure on the move: it lifts its props, steps round to face
+ // the way, walks (the pawn's gait scaled to its legs), waits at the first
+ // waypoint if asked, walks on, steps back round to its facing and sets
+ // the props down. stops: world points on one line, the first its square.
+ const FIGURE_LIFT=.45;
+ const figureTurnTime=d=>Math.abs(d)<.05?0:.35+.5*Math.abs(d)/(Math.PI/2);
+ function figureRoute(actor,piece,stops,{pause=0}={}){
+  const a=stops[0],b=stops[stops.length-1],D=Math.hypot(b[0]-a[0],b[1]-a[1]),dir=[(b[0]-a[0])/D,(b[1]-a[1])/D];
+  const startYaw=yaws.get(piece.id),heading=startYaw+wrapAngle(headingTo(a,b)-startYaw),endYaw=heading+wrapAngle(forwardYaw(piece.color)-heading);
+  const k=actor.legLength/pawnLeg,gaitOptions={step:.62*k,lift:.13*k},offset=hash(piece.id);
+  const T1=figureTurnTime(heading-startYaw),T2=figureTurnTime(endYaw-heading);
+  let t=FIGURE_LIFT+T1;const legs=[];
+  for(let i=1;i<stops.length;i++){const p=stops[i-1],q=stops[i],d=Math.hypot(q[0]-p[0],q[1]-p[1]);if(d<.01)continue;const T=pace(d,0).T;legs.push({p,d,t0:t,T});t+=T;if(i===1)t+=pause;}
+  const arrive=legs.length?legs[0].t0+legs[0].T:t,walked=t,duration=t+T2+FIGURE_LIFT;
+  return{duration,arrive,update(time){
+   const carry=smooth(time,0,FIGURE_LIFT)*(1-smooth(time,duration-FIGURE_LIFT,duration)),still=scaleLayer(idleLayer(clock,offset),1-carry);
+   let pos=a,yaw=startYaw,layer=still;
+   if(time<FIGURE_LIFT+T1){if(T1>0&&time>FIGURE_LIFT){const s=turnSteps(startYaw,heading,(time-FIGURE_LIFT)/T1,actor.feetRest,{lift:.1*k});yaw=s.yaw;layer={feet:s.feet};}}
+   else if(time<walked){yaw=heading;const leg=legs.findLast(l=>time>=l.t0)||legs[0];layer=null;
+    if(leg){pos=leg.p;const m=pace(leg.d,time-leg.t0);pos=[leg.p[0]+dir[0]*m.s,leg.p[1]+dir[1]*m.s];if(time<leg.t0+leg.T)layer=walkLayer(leg.d,m.s,m.accel,dir,heading,gaitOptions);}}
+   else{pos=b;yaw=endYaw;if(time<walked+T2){const s=turnSteps(heading,endYaw,(time-walked)/T2,actor.feetRest,{lift:.1*k});yaw=s.yaw;layer={feet:s.feet};}else layer=still;}
+   actor.place({x:pos[0],z:pos[1],yaw});yaws.set(piece.id,yaw);
+   actor.pose('stance',time,layer,{carry});
+  }};
+ }
  function slidePart(actor,piece,from,to){
   const a=world(from),b=world(to),squaresMoved=Math.max(Math.abs(coords(from).file-coords(to).file),Math.abs(coords(from).rank-coords(to).rank));
+  if(actor.kind==='figure'){const route=figureRoute(actor,piece,[a,b]);return{duration:route.duration,update:route.update,finish(){}};}
   const pawn=actor.kind==='pawn',D=Math.hypot(b[0]-a[0],b[1]-a[1]),dir=[(b[0]-a[0])/D,(b[1]-a[1])/D];
   const duration=pawn?1.1+.7*squaresMoved:.55+.3*squaresMoved,knight=piece.type==='n',startYaw=yaws.get(piece.id),heading=headingTo(a,b),endYaw=forwardYaw(piece.color);
   return{duration,update(t){
@@ -644,6 +693,7 @@ async function init(bytes){
   },finish(){victim.dispose();actors.delete(victim.id);}};
  }
  function genericCapturePart(attacker,attackerPiece,victim,event){
+  if(attacker.kind==='figure')return figureCapturePart(attacker,attackerPiece,victim,event);
   const a=world(event.from),v=world(event.victimSquare),end=world(event.to),d=Math.hypot(v[0]-a[0],v[1]-a[1]),dir=[(v[0]-a[0])/d,(v[1]-a[1])/d];
   const stop=[v[0]-dir[0]*SQUARE*.62,v[1]-dir[1]*SQUARE*.62],travel=headingTo(a,v),startYaw=yaws.get(attackerPiece.id),endYaw=forwardYaw(attackerPiece.color),victimYaw=yaws.get(victim.id);
   const approach=.45+.18*d/SQUARE,knight=attackerPiece.type==='n',duration=approach+2.1;
@@ -658,6 +708,22 @@ async function init(bytes){
    if(victim.kind==='pawn')victim.pose('Shield_Brace',1.2,victimHitLayer(t-approach,rotate(dir,-victimYaw)));
    victim.fade(1-smooth(t,approach+1.1,approach+1.6));victim.object.visible=t<approach+1.6;
    $('#phase').textContent=t<approach?'сближение':t<approach+1?'удар':t<approach+1.6?'фигура снята с доски':'занятие клетки';
+  },finish(){victim.dispose();actors.delete(victim.id);}};
+ }
+ // A modelled figure takes: it walks up to the piece, which falls and is
+ // taken off the board while the figure waits, then walks onto the square.
+ // (The figure has no strike of its own yet.)
+ function figureCapturePart(attacker,attackerPiece,victim,event){
+  const a=world(event.from),v=world(event.victimSquare),end=world(event.to),d=Math.hypot(v[0]-a[0],v[1]-a[1]),dir=[(v[0]-a[0])/d,(v[1]-a[1])/d];
+  const stop=[v[0]-dir[0]*SQUARE*.62,v[1]-dir[1]*SQUARE*.62],line=headingTo(a,v),victimYaw=yaws.get(victim.id);
+  const route=figureRoute(attacker,attackerPiece,[a,stop,end],{pause:1.6}),hit=route.arrive;
+  return{duration:route.duration,update(t){
+   route.update(t);
+   const fallU=clamp((t-hit-.4)/.6,0,1);
+   victim.place({x:v[0],z:v[1],yaw:victimYaw,fall:1.47*fallU*fallU,fallHeading:line});
+   if(victim.kind==='pawn')victim.pose('Shield_Brace',1.2,victimHitLayer(t-hit,rotate(dir,-victimYaw)));
+   victim.fade(1-smooth(t,hit+1.1,hit+1.6));victim.object.visible=t<hit+1.6;
+   $('#phase').textContent=t<hit?'сближение':t<hit+1?'удар':t<hit+1.6?'фигура снята с доски':'занятие клетки';
   },finish(){victim.dispose();actors.delete(victim.id);}};
  }
  function play(from,to){
@@ -857,7 +923,7 @@ async function init(bytes){
    const L=knee('L'),R=knee('R'),feet=[P['foot.L'],P['foot.R']],root=P.root;
    const margin=.15,inside=root[0]>=Math.min(feet[0][0],feet[1][0])-margin&&root[0]<=Math.max(feet[0][0],feet[1][0])+margin&&root[2]>=Math.min(feet[0][2],feet[1][2])-margin&&root[2]<=Math.max(feet[0][2],feet[1][2])+margin;
    return{L,R,pelvisOverFeet:inside,fall:a.placement().fall};},
-  feetWorld(id){const a=actors.get(id);if(a?.kind!=='pawn')return null;a.object.updateMatrixWorld(true);const P=a.points(['foot.L','foot.R']);return Object.fromEntries(Object.entries(P).map(([k,v])=>[k,new THREE.Vector3(...v).applyMatrix4(a.object.matrixWorld).toArray()]));},
+  feetWorld(id){const a=actors.get(id);if(!a?.points)return null;a.object.updateMatrixWorld(true);const P=a.points(['foot.L','foot.R']);return Object.fromEntries(Object.entries(P).map(([k,v])=>[k,new THREE.Vector3(...v).applyMatrix4(a.object.matrixWorld).toArray()]));},
   landscape:seed=>{if(seed){buildLandscape(seed);reground();}renderer.render(scene,camera);return{seed:landscapeSeed,trees:landscape.trees.slice(0,4)};},
   // The field: its height at a point, and a pawn's feet on it against the
   // same pose on the flat (grounding.mjs: 0 stands as on the flat).
@@ -867,6 +933,10 @@ async function init(bytes){
   hitTime:HIT_TIME,captureDuration:CAPTURE_DURATION,
   // Imported motion for the checks: add a file's text, then pick by index.
   motion:{add:(name,text)=>addMotion(name,text),list:()=>motion.clips.map(c=>c.name),use({stand=null,walk=null,capture=null,duel=null,weight=1}={}){$('#motion-duel').value=duel===null?'':String(duel);$('#motion-stand').value=stand===null?'':String(stand);$('#motion-walk').value=walk===null?'':String(walk);$('#motion-capture').value=capture===null?'':String(capture);$('#motion-weight').value=String(Math.round(weight*100));useMotion();return{stand:motion.stand?.name||null,walk:motion.walk?.name||null,capture:motion.capture?.name||null,pair:!!(motion.capture&&captureClips()),duel:motion.duel?{exchange:motion.duel.exchange?.attack.name||null,decisive:motion.duel.decisive?.attack.name||null}:null,weight:motion.weight};}},
+  // A modelled figure (figures.mjs): props on the floor and past the legs,
+  // corrective shape keys, the head in the world, how much the props are carried.
+  figure(id){const a=actors.get(id);if(a?.kind!=='figure')return null;a.object.updateMatrixWorld(true);
+   return{gaps:a.propGaps(),legs:a.propLegs(),props:a.propAt(),weights:a.weights(),head:a.headQ(),carry:a.current().carry,yaw:yaws.get(id)};},
   shown(id){return!!actors.get(id)?.object.visible;},
   points(id,names){return actors.get(id)?.points?.(names)||null;},
   pointsWorld(id,names){const a=actors.get(id);if(!a?.points)return null;a.object.updateMatrixWorld(true);return Object.fromEntries(Object.entries(a.points(names)).map(([k,v])=>[k,v&&new THREE.Vector3(...v).applyMatrix4(a.object.matrixWorld).toArray()]));},
