@@ -34,7 +34,7 @@ function factionMaterial(cache,material,color){
 // the holder on the field: at the ground's height when raise is set (a
 // stand-in), and a fall ends lying along the slope it falls on. A pawn's
 // height is set by its feet after the pose (grounding.mjs).
-function placement(holder,ground=null,raise=false){
+export function placement(holder,ground=null,raise=false){
  const yawQ=new THREE.Quaternion(),fallQ=new THREE.Quaternion(),up=new THREE.Vector3(0,1,0),axis=new THREE.Vector3();
  let last={x:0,z:0,yaw:0,fall:0,fallHeading:0,lift:0};
  return{
@@ -55,7 +55,7 @@ function placement(holder,ground=null,raise=false){
  };
 }
 
-function fader(holder){
+export function fader(holder){
  let own=false;
  return opacity=>{
   if(opacity>=1&&!own)return;

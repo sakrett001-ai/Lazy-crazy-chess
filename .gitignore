@@ -22,3 +22,5 @@ prototypes/board/review/duel-frames/
 prototypes/board/review/duel-track.json
 # CPU render of the duel (npm run render:duel), rebuilt on every run
 prototypes/board/review/render/
+# rook frame track of verify-rook.mjs, rebuilt on every run
+prototypes/board/review/rook-track.json
