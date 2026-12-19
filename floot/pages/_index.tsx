@@ -1,3 +1,4 @@
+import {useState} from 'react';
 import {useQuery} from '@tanstack/react-query';
 import {Helmet} from 'react-helmet';
 import {Button} from '../components/Button';
@@ -5,7 +6,16 @@ import {getChessDocument} from '../endpoints/chess-document_GET.schema';
 import styles from './_index.module.css';
 
 export default function ChessWorkshop() {
-  const release=useQuery({queryKey:['chess-release'],queryFn:({signal})=>getChessDocument(signal),staleTime:Infinity,retry:1,refetchOnWindowFocus:false});
+  // Pin the document during inspection, but never reuse it on a new mount.
+  const [inspection]=useState(()=>crypto.randomUUID());
+  const release=useQuery({
+    queryKey:['chess-release',inspection],
+    queryFn:({signal})=>getChessDocument(signal),
+    staleTime:Infinity,
+    gcTime:0,
+    retry:1,
+    refetchOnWindowFocus:false
+  });
   return <main className={styles.shell} data-source-commit={release.data?.sourceCommit} data-release-version={release.data?.version}>
     <Helmet><html lang="ru"/><title>Lazy Crazy Chess · мастерская пешки</title>
       <meta name="description" content="Осмотр белой пешки, проверка движений и замечания к 3D-модели Lazy Crazy Chess."/>

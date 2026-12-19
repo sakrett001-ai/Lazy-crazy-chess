@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {transform} from '../../human-base/node_modules/esbuild/lib/main.js';
-import {sha256} from './release-utils.mjs';
+import {MAX_DOCUMENT_BYTES,sha256} from './release-utils.mjs';
 
 // Compile the production Floot helper, so these checks exercise its actual request
 // validation and integrity handling rather than a duplicate implementation.
@@ -42,4 +42,32 @@ test('real Floot helper rejects unchecked release and external document path',as
     const f=fixture();mutate(f.manifest);const mock=mockFetch(f);
     await assert.rejects(chessRelease.read(mock.fetcher));assert.equal(mock.requests.length,1);
   }
+});
+test('Floot rejects metadata arrays before requesting the viewer',async()=>{
+  for(const key of ['version','modelVersion','sourceCommit','builtAt']){
+    const f=fixture();
+    f.manifest[key]=[f.manifest[key]];
+    const mock=mockFetch(f);
+    await assert.rejects(chessRelease.read(mock.fetcher),/подтвердить/,key);
+    assert.equal(mock.requests.length,1,key);
+  }
+});
+test('Floot and the publisher use the same exclusive document byte limit',async()=>{
+  const accepted=fixture();
+  accepted.html=accepted.html.padEnd(MAX_DOCUMENT_BYTES-1,' ');
+  accepted.manifest.document.bytes=Buffer.byteLength(accepted.html);
+  accepted.manifest.document.sha256=sha256(accepted.html);
+  assert.equal((await chessRelease.read(mockFetch(accepted).fetcher)).html.length,MAX_DOCUMENT_BYTES-1);
+  for(const bytes of [MAX_DOCUMENT_BYTES,MAX_DOCUMENT_BYTES+1,2_500_000]){
+    const f=fixture();
+    f.manifest.document.bytes=bytes;
+    const mock=mockFetch(f);
+    await assert.rejects(chessRelease.read(mock.fetcher),/Описание сборки/);
+    assert.equal(mock.requests.length,1);
+  }
+});
+test('Floot counts streamed UTF-8 bytes even without a Content-Length header',async()=>{
+  const f=fixture();
+  f.html='я'.repeat(MAX_DOCUMENT_BYTES/2);
+  await assert.rejects(chessRelease.read(mockFetch(f).fetcher),/превышает допустимый размер/);
 });

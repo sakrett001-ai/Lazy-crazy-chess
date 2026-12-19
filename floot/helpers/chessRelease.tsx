@@ -2,14 +2,26 @@ import {createHash} from 'node:crypto';
 
 const repository='sakrett001-ai/Lazy-crazy-chess';
 const upstream=`https://raw.githubusercontent.com/${repository}/gh-pages/`;
-const maxDocumentBytes=2_500_000;
+// The publisher requires bytes < MAX_DOCUMENT_BYTES (release-utils.mjs).
+const maxDocumentBytes=2_000_000-1;
 type Release={schemaVersion:1; repository:string; sourceBranch:'main'; sourceCommit:string; version:string; modelVersion:string; checks:'passed'; builtAt:string; document:{path:string; sha256:string; bytes:number}};
 
 function validate(value:unknown):Release {
   const m=value as Release;
-  if(!m || m.schemaVersion!==1 || m.repository!==repository || m.sourceBranch!=='main' || m.checks!=='passed' || !/^[a-f0-9]{40}$/.test(m.sourceCommit) || !/^\d+\.\d+\.\d+$/.test(m.version) || !/^\d+\.\d+\.\d+$/.test(m.modelVersion) || typeof m.builtAt!=='string' || !Number.isFinite(Date.parse(m.builtAt))) throw new Error('Не удалось подтвердить версию просмотрщика. Повторите загрузку позже.');
+  if(!m || m.schemaVersion!==1 || m.repository!==repository ||
+     m.sourceBranch!=='main' || m.checks!=='passed' ||
+     typeof m.sourceCommit!=='string' || !/^[a-f0-9]{40}$/.test(m.sourceCommit) ||
+     typeof m.version!=='string' || !/^\d+\.\d+\.\d+$/.test(m.version) ||
+     typeof m.modelVersion!=='string' || !/^\d+\.\d+\.\d+$/.test(m.modelVersion) ||
+     typeof m.builtAt!=='string' || !Number.isFinite(Date.parse(m.builtAt))){
+    throw new Error('Не удалось подтвердить версию просмотрщика. Повторите загрузку позже.');
+  }
   const d=m.document;
-  if(!d || d.path!==`chess/releases/${m.sourceCommit}/viewer.html` || !/^[a-f0-9]{64}$/.test(d.sha256) || !Number.isInteger(d.bytes) || d.bytes<1 || d.bytes>maxDocumentBytes) throw new Error('Описание сборки не прошло проверку.');
+  if(!d || d.path!==`chess/releases/${m.sourceCommit}/viewer.html` ||
+     typeof d.sha256!=='string' || !/^[a-f0-9]{64}$/.test(d.sha256) ||
+     !Number.isInteger(d.bytes) || d.bytes<1 || d.bytes>maxDocumentBytes){
+    throw new Error('Описание сборки не прошло проверку.');
+  }
   return m;
 }
 
