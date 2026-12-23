@@ -117,6 +117,24 @@ function play(kind,power=1,pan=0){
     case 'shield':steel(491,.49);drum(.002,.70,97);break;
     case 'body':drum(0,.86);note(1850,340,.17,.25,0,'air');break;
     case 'ram':drum(0,1.11,70);steel(319,.32);drum(.105,.33,98);break;
+    case 'elbow':
+      // A padded blow with a very short cuirass resonance. Let the lower
+      // thump through rather than giving it the long ring of the hammer.
+      note(205*tune,57,.235,.54,0,'sine',.003);
+      note(1230,260,.132,.47,0,'air',.002);
+      note(354*tune,282,.18,.16,.006,'triangle',.002);
+      note(731*tune,694,.095,.08,.012);break;
+    case 'drive':
+      // Short catch, then three overlapping slips of the rims and boots.
+      // The last layer dies away as the 660 ms push ends.
+      drum(0,.66,84);
+      note(610*tune,284,.22,.10,0,'triangle');
+      for(const [when,hz,strength] of [[.015,1250,.28],[.196,1830,.34],[.375,1450,.30]]){
+        note(hz*tune,430,.285,strength,when,'air',.064);
+        note(320,93,.266,strength*.91,when+.01,'air',.055);
+        note(hz*.26,hz*.19,.212,.034,when+.025,'triangle',.055);
+      }
+      break;
     case 'finish':drum(0,1.15,71);steel(618,.79);drum(.16,.51,66);break;
     case 'loose':
       note(1300,190,.21,.25,0,'air',.015);note(325,91,.09,.13,0,'triangle');steel(1720,.34);break;

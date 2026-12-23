@@ -54,6 +54,31 @@ function lighting(scene){
  key.shadow.normalBias=.007;key.shadow.bias=-.00035;
  return key;
 }
+function closeCombat(plan,A,B){
+ const elbows=plan.events.filter(e=>e.kind==='elbow');
+ const ram=plan.events.find(e=>e.kind==='ram'&&e.brawl);
+ const drive=plan.events.find(e=>e.kind==='drive');
+ if(!elbows.length||!drive)return null;
+ const dust=[],duration=drive.duration??.66;
+ // Cache releases of grit at the actual loaded soles. Particles stay in
+ // world space when the foot steps away, including after a seek or replay.
+ for(const e of [ram,drive]){
+  if(!e)continue;
+  const times=e===drive?[.02,.18,.37,Math.min(.56,duration-.01)]:[.038];
+  for(const age of times){
+   const at=e.at+age;
+   plan.sample(at,A,B);
+   for(const [f,side] of [[A,1],[B,-1]]){
+    const l=f.joints.leftFoot.getWorldPosition(V()),r=f.joints.rightFoot.getWorldPosition(V());
+    const p=l.y<r.y?l:r;
+    dust.push({at,x:p.x-.055*side,z:p.z,side});
+   }
+  }
+ }
+ plan.sample(0,A,B);
+ return {dust,ram:ram?.at,cut:elbows[0].at-.34,back:elbows.at(-1).at+.38,
+  drive:drive.at,end:drive.at+duration};
+}
 function effects(stage){
  const flash=new T.PointLight(0xffcc68,0,1.38,1.7);stage.add(flash);
  const sparks=new T.InstancedMesh(new T.OctahedronGeometry(1),new T.MeshBasicMaterial({color:0xffdb89}),60);
@@ -62,8 +87,9 @@ function effects(stage){
  mesh(bolt,new T.CylinderGeometry(.006,.007,.32,6).rotateX(pi/2),mat(0x643e2b));
  mesh(bolt,new T.ConeGeometry(.022,.065,5).rotateX(pi/2),mat(0xffe1ab),0,0,.18);
  for(const i of [-1,1])mesh(bolt,new T.BoxGeometry(.002,.02,.055),mat(0xd44836),0,i*.009,-.14);
- const finite=new Set(['ram','body','parry','shield','finish','fall','step','clang']);
- return (t,plan)=>{
+ const finite=new Set(['ram','body','parry','shield','finish','fall','step','clang','elbow','drive']);
+ const dirt=[new T.Color(0xa36c55),new T.Color(0xe1b08d)];
+ return (t,plan,brawl)=>{
   bolt.visible=false;
   for(const a of plan.arrows)if(t>=a.start&&t<a.at){
    bolt.visible=true;const u=(t-a.start)/(a.at-a.start);
@@ -73,11 +99,18 @@ function effects(stage){
   flash.intensity=0;let count=0,kick=0;
   for(const e of plan.events){
    const d=t-e.at;if(d<0||d>.52||!finite.has(e.kind))continue;
-   const k=e.power,dust=e.kind==='fall'||e.kind==='step';
-   if(!dust&&d<.13){
-    flash.position.set(e.x,e.y,e.z+.12);flash.intensity=(1-d/.13)*k*1.74;
-    kick=k*(1-d/.13);
+   const elbow=e.kind==='elbow',ram=e.kind==='ram'&&e.brawl;
+   const k=e.power??1,dust=e.kind==='fall'||e.kind==='step';
+   if(e.kind==='drive'){
+    kick=Math.max(kick,k*.56*bound(1-d/.15));continue;
    }
+   const life=elbow?.072:ram?.155:.13;
+   if(!dust&&d<life){
+    flash.position.set(e.x,e.y,e.z+(elbow?-.095:.12));
+    flash.intensity=(1-d/life)*k*(elbow?.42:ram?.97:1.74);
+    kick=Math.max(kick,k*(1-d/life)*(elbow?.72:ram?1.29:1));
+   }
+   if(elbow)continue;
    const N=dust?9:Math.ceil(k*29);
    for(let i=0;i<N&&count<60;i++){
     const a=i*2.399+e.at,v=(.4+(i*7%19)*.08)*(dust?.65:k),r=d*v;
@@ -88,6 +121,19 @@ function effects(stage){
     tmp.scale.set(s*(dust?1.3:5),s,s);tmp.rotation.z=Math.atan2(vy-4.86*d,vx);tmp.updateMatrix();
     sparks.setColorAt(count,new T.Color(dust?0xb89076:i%3===0?0xfff7d6:0xffab34));
     sparks.setMatrixAt(count++,tmp.matrix);
+   }
+  }
+  if(brawl)for(const p of brawl.dust){
+   const d=t-p.at;
+   if(d<0||d>.30)continue;
+   for(let i=0;i<8&&count<60;i++){
+    const seed=i*2.399+p.at*5,vy=.41+.27*Math.sin(seed);
+    const y=.011+vy*d-2.89*d*d;
+    if(y<0)continue;
+    const vx=-p.side*(.89+.45*Math.cos(seed)),s=.012*(1-d/.30);
+    tmp.position.set(p.x+d*vx,y,p.z+.12*Math.cos(2*seed)+.44*d*Math.sin(4*seed));
+    tmp.scale.set(s*1.65,s*.72,s);tmp.rotation.z=seed+d*8;tmp.updateMatrix();
+    sparks.setColorAt(count,dirt[i%2]);sparks.setMatrixAt(count++,tmp.matrix);
    }
   }
   sparks.count=count;sparks.instanceMatrix.needsUpdate=true;
@@ -121,7 +167,7 @@ export function stage(element){
  const wristCamera={offset:V(-.30,-.15,-.253)};
 
  function cinematic(){(finish??=ink(renderer))(scene,camera)}
- let width,height,aspect,mode,plan,A,B,hero;
+ let width,height,aspect,mode,plan,A,B,hero,brawl;
  function enter(m){
   mode=m;game.visible=m==='board';cast.visible=m==='cast';fight.visible=m==='fight';
   renderer.shadowMap.enabled=m!=='board';resize();
@@ -213,7 +259,7 @@ export function stage(element){
   attach(A,fight);attach(B,fight);
   const d=coord(m.to).sub(coord(m.from));
   plan=duelPlan(A.type,B.type,Math.max(Math.abs(d.x),Math.abs(d.z)),variant,setting?.level,1,setting?.strength);
-  plan.sample(0,A,B);return plan;
+  plan.sample(0,A,B);brawl=closeCombat(plan,A,B);return plan;
  }
  function frame(t,macro=false){
   resize();plan.sample(t,A,B);
@@ -221,7 +267,7 @@ export function stage(element){
    f.shade.position.set(f.root.position.x,.006,f.root.position.z);
    f.shade.rotation.y=pi/2;
   }
-  const bump=fx(t,plan),progress=t/plan.duration,df=t-plan.finish;
+  const bump=fx(t,plan,brawl),progress=t/plan.duration,df=t-plan.finish;
   const w=plan.weapons;
   weaponShade.visible=false;
   let air=0;
@@ -241,14 +287,34 @@ export function stage(element){
   const left=A.root.position,right=B.root.position;
   const center=.5*(left.x+right.x),span=Math.abs(left.x-right.x);
   const s=Math.max(1.6,span+1.67+bound(df*2)*.81);
-  const distance=air*1.12+Math.max(s*(aspect<.78?1.64:1.86)/aspect,3.28+(A.type==='n'||B.type==='n'?.45:0)+.34*Math.cos(t*1.6)-.29*fade);
-  const arc=.21*Math.sin(4.7*progress-.77)-air*.44;
+  let distance=air*1.12+Math.max(s*(aspect<.78?1.64:1.86)/aspect,3.28+(A.type==='n'||B.type==='n'?.45:0)+.34*Math.cos(t*1.6)-.29*fade);
+  let arc=.21*Math.sin(4.7*progress-.77)-air*.44;
+  let lift=.122+.044*Math.sin(t*2.46)+air*.085;
   const focus=V(center+.07*Math.sin(t*2),.65+.045*Math.cos(t*2.8)-bound(df)*.16,0);
   if(air>0){
    const aim=w.trajectory.sample(t-w.release).center.multiplyScalar(1/1.7);
    focus.lerp(aim,.36*air);
   }
-  camera.position.set(center+distance*Math.sin(arc),focus.y+distance*(.122+.044*Math.sin(t*2.46)+air*.085),distance*Math.cos(arc));
+  if(brawl){
+   if(t>=brawl.cut&&t<brawl.back){
+    // B's right forearm is on the far side of its shield. Cut on the
+    // wind-up and stay on that side through both elbows.
+    const u=smooth(bound((t-brawl.cut)/(brawl.back-brawl.cut)));
+    distance=Math.max(2.89-.12*u,(span+1.34)*1.89/aspect);
+    arc=pi-.27-.26*u;lift=.083;
+    focus.set(center,.568,.5*(left.z+right.z));
+   }else{
+    const push=smooth(bound((t-brawl.drive+.43)/.62))*(1-smooth(bound((t-brawl.end)/.46)));
+    const charge=brawl.ram==null?0:smooth(bound((t-brawl.ram+.32)/.33))*(1-smooth(bound((t-brawl.ram-.46)/.26)));
+    const weight=Math.max(push,.56*charge);
+    const near=Math.max(2.98-.095*push,(span+1.50)*1.88/aspect);
+    distance+=(near-distance)*weight;
+    focus.lerp(V(center,.589,.5*(left.z+right.z)),weight);
+    lift+=(.077-lift)*weight;
+    arc+=(.015-arc)*charge-.32*push;
+   }
+  }
+  camera.position.set(center+distance*Math.sin(arc),focus.y+distance*lift,distance*Math.cos(arc));
   camera.lookAt(focus);camera.rotateZ(.019*Math.sin(2*t)+bump*.017*Math.cos(t*93));
   camera.position.x+=.026*bump*Math.sin(123*t);camera.position.y+=.021*bump*Math.sin(101*t);
   cinematic();

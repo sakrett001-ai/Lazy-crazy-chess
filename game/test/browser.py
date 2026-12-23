@@ -278,6 +278,25 @@ def rook_grip(page):
     assert retained['state'] == 'recovered' and retained['release'] is None
     assert retained['slip'] < landed['slip'] and sum(retained['forces']) > 0
     leave()
+    # The dedicated cinematic uses its own standard grip. The controls in
+    # the comparison bench must keep their previous values.
+    page.click('#brawl')
+    clip = state(page, mode='fight', busy=True, tab='duels', ply=1, fen=fen)
+    assert not page.is_visible('#telemetry')
+    assert clip['grip']['release'] is not None
+    assert [x['name'] for x in clip['highlights']] == [
+        'Таран', 'Локоть I', 'Локоть II', 'Натиск', 'Ответ', 'Финал']
+    for cue in clip['highlights']+[clip['highlights'][0]]:
+        assert page.inner_text('#moment') == cue['name']
+        page.click('#moment')
+        pose = inspect()
+        assert abs(pose['time'] - cue['at']) < .001
+        assert pose['grip']['state'] == 'released'
+    page.click('#pause')
+    page.wait_for_function('t=>chessView().time>t', arg=pose['time'])
+    leave()
+    assert strength() == [120]*5
+    print('PASS  unarmed duel, six contact stops, rewind, resume, comparison settings and live FEN')
     page.click('#normal')
     assert strength() == [100]*5
     assert begin('heavy') == heavy

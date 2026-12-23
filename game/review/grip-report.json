@@ -873,8 +873,8 @@
         "step_s": 0.0006944444444444445,
         "firstContact_ms": 907.639,
         "halfStepChange_ms": 0.347,
-        "boardImpulse_Ns": 6.377,
-        "rest_ms": 2827.083
+        "boardImpulse_Ns": 6.318,
+        "rest_ms": 3354.167
       }
     }
   ]
