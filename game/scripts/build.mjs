@@ -19,4 +19,7 @@ const bytes=Buffer.byteLength(out);
 if(bytes>1500000 || /data:(?:video\/|audio\/|model\/|application\/octet-stream)[^,]{0,80};base64,/i.test(out))
  throw Error('Unexpected content on startup');
 await writeFile('Living-Chess.html',out);
-console.log({bytes,gzip:gzipSync(out,{level:9}).length});
+const pack=await readFile('assets/rooks.bin.gz');
+const hd=out.replace('<!--PACK-->',()=>'<script type="application/octet-stream" id="rook-pack">'+pack.toString('base64')+'</script>');
+await writeFile('Living-Chess-HD.html',hd);
+console.log({bytes,gzip:gzipSync(out,{level:9}).length,standaloneHD:Buffer.byteLength(hd)});
