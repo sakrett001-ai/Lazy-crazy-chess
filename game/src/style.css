@@ -95,3 +95,9 @@ body:not([data-mode=board]) #world #controls :is(#flip,#top){display:none}
 @media(max-height:510px){#forces{display:none}#telemetry{top:41px;width:auto;padding:5px 10px}#telemetry strong{font-size:15px;margin:0}#meterTitle{display:none}}
 @media(max-width:540px){#telemetry{display:flex;flex-wrap:wrap;align-items:center;gap:2px 9px;width:calc(100% - 24px);top:46px;padding:6px 10px}#forces{width:100%;display:flex;justify-content:space-between;margin:2px 0 0;padding:5px 0 0}#forces div{display:flex;flex-direction:column;height:auto;gap:1px;width:19%;font-size:10px}#forces i{width:75%}#telemetry strong{font-size:16px;margin:0}#meterTitle{display:none}#gripData{margin-left:auto}}
 @media(max-width:365px){#world #transport button{font-size:12px;padding:5px}}
+
+#brawl{position:relative;display:block;width:100%;text-align:left;padding:12px 45px 13px 15px;margin:0 0 18px;background:linear-gradient(120deg,#502526,#31202a);border-color:#cf9259;color:#ffdb9f}
+#brawl:hover{background:#63302b}
+#brawl span{display:block;font:600 23px/1.2 Oswald,sans-serif}
+#brawl small{display:block;margin-top:5px;font-size:12px;letter-spacing:0;text-transform:none;color:#ffe7ce}
+#brawl svg{position:absolute;top:50%;right:13px;transform:translateY(-50%)}

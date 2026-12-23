@@ -45,6 +45,7 @@ test('real spear, blade and shield anchors stay in contact for 100 ms',t=>{
     plan.sample(e.at+frame/60,a,b);
     const hit=e.style==='ram'?shield(actor):actor.joints.weapon.localToWorld(blade(actor));
     const mark=e.style==='ram'&&target.type==='n'?target.root.localToWorld(V(0,.54,.25)):
+      e.kind==='ram'&&(e.brawl||e.riposte)?target.joints.torso.localToWorld(V(0,.214,.126).multiplyScalar(target.scale)):
       e.kind==='shield'?shield(target):
       e.kind==='parry'?target.joints.weapon.localToWorld(blade(target).multiplyScalar(.52)):
       chest(target);

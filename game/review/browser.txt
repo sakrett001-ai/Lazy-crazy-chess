@@ -2,6 +2,7 @@ PASS  moves, capture, pause, rate, skip and alternate replay
 PASS  saved game and options, cast, exhibition, undo and reset
 PASS  computer reply and paired undo
 PASS  castling, en passant, promotion with capture, cancellation and undo on both sides
+PASS  unarmed duel, six contact stops, rewind, resume, comparison settings and live FEN
 PASS  rook grip, three impacts, seek, macro, 100/120% squeeze, reset, gallery and game
 PASS  360 × 640 touch board, move and undo
 PASS  WebGL disabled, flat board, checkmate and undo

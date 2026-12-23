@@ -169,13 +169,23 @@ for(const b of all('[data-blow]'))b.onclick=()=>{
  const s=demo('breach'),g=new Game(s.fen);
  showFight(g.play(s.from,s.to),false,{level:b.dataset.blow,strength:strength.map(x=>+x.value/100)});
 };
-let closeUp=null,inspection=false;
+let closeUp=null,inspection=false,highlights=[];
+$('brawl').onclick=()=>{
+ const s=demo('breach'),g=new Game(s.fen);
+ showFight(g.play(s.from,s.to),false,{level:'heavy',strength:[1,1,1,1,1],showcase:true});
+};
+const nextBeat=()=>highlights.find(h=>h.at>time+.006)??highlights[0];
 function drawFight(){
  const snap=plan.weapons.reading(time);
- const near=inspection&&(closeUp??(time-snap.at>.012&&time-snap.at<.205));
+ const near=(inspection||highlights.length>0)&&(closeUp??(time-snap.at>.012&&time-snap.at<.205));
  view.frame(time,near);
  $('seek').value=Math.round(time/plan.duration*10000);
+ if(highlights.length){
+  $('moment').textContent=nextBeat().name;
+  return;
+ }
  if(!inspection)return;
+ $('telemetry').hidden=snap.release!==null&&time>snap.release+.44&&!near;
  if($('macro').classList.contains('active')!==near){
   $('macro').classList.toggle('active',near);
   $('macro').textContent=near?'Арена':'Кисть';
@@ -203,7 +213,7 @@ function seekTo(t){
  drawFight();
 }
 $('seek').oninput=e=>seekTo(+e.target.value*plan.duration/10000);
-$('moment').onclick=()=>seekTo(plan.weapons.monitored.at+.103);
+$('moment').onclick=()=>seekTo(highlights.length?nextBeat().at:plan.weapons.monitored.at+.103);
 function showFight(m,inGame=false,setting=null){
  if(!view||!m?.victim)return;
  clearTimeout(cpuTimer);cancelAnimationFrame(job);lock(true);
@@ -213,8 +223,15 @@ function showFight(m,inGame=false,setting=null){
  const key=m.piece+m.victim.type;
  variant=setting?1:(alternates.get(key)??(key==='rr'?1:0));
  if(!setting)alternates.set(key,1-variant);
- plan=view.start(m,variant,setting);inspection=!!setting&&!!plan.weapons.monitored;closeUp=null;
+ plan=view.start(m,variant,setting);inspection=!!setting&&!setting.showcase&&!!plan.weapons.monitored;closeUp=null;
+ highlights=setting?.showcase?plan.events.filter(e=>e.brawl||e.riposte||e.kind==='finish').map(e=>({
+  name:e.riposte?'Ответ':e.kind==='ram'?'Таран':e.kind==='elbow'?(e.rising?'Локоть II':'Локоть I'):e.kind==='drive'?'Натиск':'Финал',
+  at:e.at+(e.kind==='drive'?.32:.01)
+ })):[];
  $('macro').hidden=$('moment').hidden=$('telemetry').hidden=!inspection;
+ $('moment').hidden=!inspection&&!highlights.length;
+ $('moment').textContent='Удар';
+ if(highlights.length)$('caption').textContent='Рукопашная  ·  a4 × f4';
  $('macro').classList.remove('active');$('macro').textContent='Кисть';
  if(inspection)$('caption').textContent='Ладьи  ·  '+({light:'Лёгкий',medium:'Средний',heavy:'Сильный'})[setting.level]+' удар'+(setting.strength.every(k=>k===setting.strength[0])?'  ·  Хват '+Math.round(100*setting.strength[0])+'%':'  ·  Свой хват');
  rate=inGame&&$('cinema').value==='quick'?2:1;
@@ -234,7 +251,9 @@ function frame(now){
  const age=contact?time-contact.at:-10;
  let k=slow?.54:1;
  if(contact&&rate<=1){
-  if(inspection&&age>=-.102&&age<.216)k=.138;
+  const contactBeat=plan.events.find(e=>(e.brawl||e.riposte)&&e.kind!=='drive'&&time>=e.at-.062&&time<e.at+.099);
+  if(contactBeat&&rate===1)k=contactBeat.kind==='elbow'?.49:.58;
+  else if((inspection||highlights.length)&&age>=-.102&&age<.216)k=.138;
   else if(age>=-.036&&age<.26)k=.43;
   else if(age>=.216&&age<1.16&&plan.weapons.loss)k=.64;
   else if(age>-.37&&age<-.102)k=contact.level==='light'?.60:contact.level==='medium'?.82:1;
@@ -343,4 +362,5 @@ function canvasRecovery(){
 }
 idle();
 // Read-only instrumentation for offline browser checks.
-window.chessView=()=>({fen:game.fen,tab,busy,selected,mode:document.body.dataset.mode,ply:game.history.length,paused,time,variant,grip:record?plan.weapons.reading(time):null,render:view?.stats()});
+window.chessView=()=>({fen:game.fen,tab,busy,selected,mode:document.body.dataset.mode,ply:game.history.length,paused,time,variant,
+ duration:record?plan.duration:null,highlights:record?highlights.map(h=>({...h})):[],grip:record?plan.weapons.reading(time):null,render:view?.stats()});

@@ -1,8 +1,9 @@
 import {METRES} from './flight.mjs';
-import {hammerSequence,resetHammer,hammerExtent} from './weapon.mjs';
+import {counter,drive,insideSteps} from "./brawl.mjs";
+import {hammerLoad,hammerSequence,resetHammer,hammerExtent} from './weapon.mjs';
 // All distances are board squares. The choreography has no reference to game state.
 import {Vector3,Quaternion,Euler} from 'three';
-import {shieldReaction} from './cast.mjs';
+import {shieldReaction,setFingers} from './cast.mjs';
 
 const pi=Math.PI, tau=pi*2, {sin,cos,sqrt,hypot}=Math;
 const limit=(n,a=0,b=1)=>Math.max(a,Math.min(b,n));
@@ -84,7 +85,7 @@ function upper(f,o){
  const horse=k==='n',heavy=k==='r'||k==='k',cross=k==='q'&&((!guard&&!collapse)||shot);
  const ram=attack==='ram',cut=['hammer','sword','cut'].includes(attack);
  const moving=sin(phase*tau)*gait,sw=moving*(run?.34:.21),live=1-collapse;
- const pitch=(.038+breath*.012+(run?.20:.04)*gait+.105*guard+.20*hit-.49*recoil+.43*duck+.16*stun+.1*load)*live;
+ const pitch=((o.exert||0)+.038+breath*.012+(run?.20:.04)*gait+.105*guard+.20*hit-.49*recoil+.43*duck+.16*stun+.1*load)*live;
  const twist=(.16*moving-.16*guard-.53*load+(ram?-.37:.56)*hit-.25*brace+.24*duck+turn)*live;
  set(j.torso,pitch,twist,(.058*moving-.12*duck+.12*recoil+.10*swing)*live);
  // Cancel the chest twist so that the victim stays in view during a parry.
@@ -225,7 +226,8 @@ function gap(b,s){
 function track(points,t){
  let i=1;
  while(i<points.length-1&&points[i].t<t)i++;
- const a=points[i-1],b=points[i],u=ease(t,a.t,b.t);
+ const a=points[i-1],b=points[i];
+ const u=b.press?drive.at(t-a.t).cells/drive.travel:ease(t,a.t,b.t);
  return [mix(a.x,b.x,u),mix(a.z,b.z,u)];
 }
 function stepTargets(path,t,direction,S,speed){
@@ -261,6 +263,7 @@ function placement(side,k,a,b,beats,distance,variant){
  const path=[{x:side===1?-first:Math.max(.69,start.x+.10),z:side*.07,t:0}];
  for(let i=0;i<raw.length;i++){
   const p=raw[i],e=beats[i],prior=raw[i-1];
+  if(insideSteps(path,side,e))continue;
   if(prior){
    const own=e.side===side;
    const space=side===1?-.73:.73;
@@ -361,7 +364,107 @@ function clearGrip(f,age,launch,load){
  hand.quaternion.copy(fore.getWorldQuaternion(new Quaternion()).invert().multiply(natural.slerp(alignment,weight)));
 }
 
+function elbowMark(f,e,age=0){
+ const approach=e.rising?0:.014*pulse(age,-.158,-.070,-.004);
+ return world(f.joints.torso,V(.024,e.rising?.188:.249,e.rising?.167:.1775+approach).multiplyScalar(f.scale));
+}
+function pressPoint(a,b){
+ const x=(a.root.position.x+b.root.position.x)*.5-.053;
+ return V(x,.64+(a.joints.torso.position.y+b.joints.torso.position.y-.92)*.23,-.006);
+}
+// Solve the two segments to put the real shield boss on the contact point.
+// The local shield transform includes the slide and sag of a damaged strap.
+function bracePlate(f,target,side,w,other){
+ const j=f.joints,upper=j.leftArm,fore=j.leftFore,hand=j.guard;
+ const a=world(upper),e=world(fore),h=world(hand),u=e.distanceTo(a),v=h.distanceTo(e);
+ const facing=(other?other.joints.torso.getWorldQuaternion(new Quaternion()).multiply(qrot(0,pi,0)):qrot(0,side*pi/2,0)).multiply(j.shield.quaternion.clone().invert());
+ const offset=localTip(f,'ram').applyQuaternion(j.shield.quaternion).add(j.shield.position).applyQuaternion(facing);
+ const needed=target.clone().sub(offset),ray=needed.clone().sub(a);
+ const r=limit(ray.length(),Math.abs(u-v)+.0001,u+v-.0001);
+ ray.normalize();
+ const pole=V(-.09*side,-1,-.51*side);
+ pole.addScaledVector(ray,-pole.dot(ray)).normalize();
+ const l=(r*r+u*u-v*v)/(2*r);
+ const elbow=ray.clone().multiplyScalar(l).addScaledVector(pole,sqrt(Math.max(0,u*u-l*l)));
+ rotateTo(upper,e.sub(a),elbow,w);
+ const mid=world(fore);
+ rotateTo(fore,world(hand).sub(mid),needed.sub(mid),w);
+ hand.quaternion.slerp(fore.getWorldQuaternion(new Quaternion()).invert().multiply(facing),w);
+}
+function insideFight(t,A,B,beats,release,finish){
+ if(t<release+.39)return;
+ const j=B.joints;
+ const ram=beats.find(e=>e.brawl),press=beats.find(e=>e.kind==='drive');
+ const fight=ease(t,release+.401,release+.59)*(1-ease(t,finish+.01,finish+.38));
+ // The empty hand closes into a fist and tucks against the collar.
+ if(fight>0){
+  const a=world(j.rightArm),mid=world(j.rightFore);
+  rotateTo(j.rightArm,mid.sub(a),V(-.37,-.84,-.32),fight);
+  const fore=world(j.rightFore);
+  rotateTo(j.rightFore,world(j.weapon).sub(fore),V(-.53,.84,-.078),fight);
+  setFingers(B,[.90,.94,.98,.98,.98].map(n=>n*fight));
+ }
+ // Keep the other rook's long weapon outside the clinch.
+ const guard=ease(t,release+.37,ram.at-.07)*(1-ease(t,press.at+press.duration,press.at+press.duration+.49));
+ if(guard){
+  const arm=A.joints,axis=world(arm.rightFore);
+  rotateTo(arm.rightFore,world(arm.weapon).sub(axis),V(-.15,.25,.85),guard);
+  const hold=arm.weapon;
+  rotateTo(hold,V(0,1,0).applyQuaternion(hold.getWorldQuaternion(new Quaternion())),V(-.76,.63,.11),guard);
+ }
+ // The first ram knocks the target's shield wide. Keep it pinned out
+ // on that flank between the two short blows instead of resetting to guard.
+ const counterTime=press.at+press.duration;
+ const flanked=ease(t,counterTime+.17,counterTime+.404)*(1-ease(t,finish+.055,finish+.32));
+ if(flanked){
+  rotateTo(j.leftArm,world(j.leftFore).sub(world(j.leftArm)),V(.38,-.63,.75),flanked);
+  rotateTo(j.leftFore,world(j.guard).sub(world(j.leftFore)),V(.32,-.69,.60),flanked);
+  j.guard.quaternion.slerp(j.leftFore.getWorldQuaternion(new Quaternion()).invert()
+   .multiply(qrot(.21,-2.58,.13)),flanked);
+ }
+ const fend=ease(t,ram.at-.38,ram.at-.16)*(1-ease(t,press.at-.21,press.at-.03));
+ if(fend){
+  const left=A.joints;
+  rotateTo(left.leftArm,world(left.leftFore).sub(world(left.leftArm)),V(-.40,-.59,-.78),fend);
+  rotateTo(left.leftFore,world(left.guard).sub(world(left.leftFore)),V(-.48,-.66,-.44),fend);
+  left.guard.quaternion.slerp(left.leftFore.getWorldQuaternion(new Quaternion()).invert()
+   .multiply(qrot(.21,2.64,.13)),fend);
+ }
+ for(const e of beats){
+  if(!e.brawl)continue;
+  const d=t-e.at;
+  if(e.kind==='elbow'){
+   // Close the angle between upper arm and forearm before leading with
+   // the couter. Both swings pivot on the shoulder, not on the fist.
+   const w=ease(d,-.222,-.004)*(1-ease(d,.068,.265));
+   if(!w)continue;
+   const a=world(j.rightArm),pole=elbowMark(A,e,d).sub(a);
+   rotateTo(j.rightArm,world(j.rightFore).sub(a),pole,w);
+   const p=world(j.rightFore);
+   const tuck=e.rising?V(.74,-.43,-.55):V(.58,.69,-.47);
+   rotateTo(j.rightFore,world(j.weapon).sub(p),tuck,w);
+   j.weapon.quaternion.slerp(qrot(.15,.22,-.45),w);
+  }else if(e.kind==='drive'){
+   const w=ease(d,-.44,-.194)*(1-ease(d,e.duration+.165,e.duration+.413));
+   if(!w)continue;
+   const pt=pressPoint(A,B);
+   const sep=.125*(1-ease(d,-.193,0)+ease(d,e.duration,e.duration+.165));
+   const frontA=pt.clone().add(V(-sep,0,0)),frontB=pt.clone().add(V(sep,0,0));
+   bracePlate(A,frontA,1,w);bracePlate(B,frontB,-1,w);
+   if(w>.84){
+    for(let i=0;i<3;i++){
+     shieldReaction(A,beats,1,t);shieldReaction(B,beats,-1,t);
+     const keep=ease(w,.84,1);
+     bracePlate(A,frontA,1,keep);bracePlate(B,frontB,-1,keep);
+    }
+   }
+  }
+ }
+}
+
 function mark(actor,victim,e){
+ if((e.brawl||e.riposte)&&e.kind==='ram')
+  return world(victim.joints.torso,V(0,.214,.126).multiplyScalar(victim.scale));
  if(e.kind==='parry'){
   const c=world(actor.joints.rightArm),d=world(victim.joints.rightArm);
   const a=(length[key(actor)]+.344)*scale(actor);
@@ -386,6 +489,28 @@ function perform(f,path,beats,side,t,final){
    tilt:.032+.042*sin(4*t),shot:false};
  for(const beat of beats){
   const d=t-beat.at;
+  if(beat.brawl&&(beat.kind==='elbow'||beat.kind==='drive')){
+   const driving=beat.kind==='drive';
+   const effort=ease(d,-.32,-.01)*(1-ease(d,(beat.duration||.092), (beat.duration||.092)+.27));
+   const load=pulse(d,-.41,-.17,.0),shock=pulse(d,.005,.128,.395);
+   if(side<0){
+    o.duck+=load*(beat.rising?.69:.27);
+    o.turn+=driving?.30*effort:(beat.rising?.80:.94)*effort-.31*load;
+    o.open+=driving?0:.90*effort;
+    o.exert=(o.exert||0)+(driving?.445:beat.rising?.28:.32)*effort;
+    o.dip=(o.dip||0)+effort*(driving?.077:beat.rising?.04:.021);
+    o.tilt+=.086*effort;
+   }else{
+    o.open+=driving?0:effort;
+    o.turn+=(driving?.24:.40)*effort;
+    o.recoil+=(driving?.22:.61)*shock;
+    o.stun+=.49*shock;
+    o.tilt-=(driving?.08:.132)*shock;
+    o.exert=(o.exert||0)+(driving?.18:-.09)*effort;
+    o.dip=(o.dip||0)+effort*(driving?.06:.019);
+   }
+   continue;
+  }
   if(d<-.65||d>.71)continue;
   const own=beat.side===side,kind=beat.kind;
   if(own){
@@ -414,7 +539,7 @@ function perform(f,path,beats,side,t,final){
  upper(f,o);
  const marks=stepTargets(path,t,side,S,legClock);
  for(let i=0;i<2;i++)for(let j=0;j<3;j++)marks[i][j]*=1-collapsed;
- const kneel=.019*guard+.065*o.duck+.046*o.stun+.027*o.hit+.02*o.load;
+ const kneel=(o.dip||0)+.019*guard+.065*o.duck+.046*o.stun+.027*o.hit+.02*o.load;
  if(loss&&collapsed>0&&k!=='n'){
   // Let the far knee buckle first. Offset heels as the back rests on
   // armour and the scabbard, so the boots descend with the shoulders.
@@ -450,12 +575,15 @@ export function duelPlan(a,b,distance=3,variant=0,gripLevel='heavy',squeeze=1,st
  if(!(a in size)||!(b in size))throw new RangeError('Unknown combatant');
  distance=limit(distance,1,7);
  const beats=script(a,b,variant,distance),events=[],arrows=[];
+ // Only actual loss of opposing support replaces the armed exchange.
+ if(a==='r'&&b==='r'&&beats[1].kind==='shield'&&hammerLoad(gripLevel,squeeze,strength).releaseTime!==null)
+  beats.splice(2,beats.length-2,...counter());
  let clock=.51+.091*distance+(a==='n'?.16:0);
  for(const [i,e] of beats.entries()){
   const style=e.style,side=e.side;
   clock+=i?e.period:style==='bolt'?.39:.21;
   e.at=clock;
-  e.power={shield:.7,body:.8,finish:1.25,parry:.72,ram:1.11,dodge:.14,feint:.07}[e.kind];
+  e.power={shield:.7,body:.8,finish:1.25,parry:.72,ram:1.11,elbow:e.rising?1.06:.82,drive:.81,dodge:.14,feint:.07}[e.kind];
   e.x=side*.22;e.y=.69;e.z=0;
   events.push(e);
   const cue={at:clock-.205,side,power:.37,kind:'swing',x:0,y:.82,z:0};
@@ -485,7 +613,7 @@ export function duelPlan(a,b,distance=3,variant=0,gripLevel='heavy',squeeze=1,st
   for(const e of beats){
    const actor=e.side===1?A:B,victim=e.side===1?B:A;
    base(e.at,A,B);
-   const p=mark(actor,victim,e);
+   const p=e.kind==='drive'?pressPoint(A,B):e.kind==='elbow'?elbowMark(A,e):mark(actor,victim,e);
    if(e.kind==='feint'||e.kind==='dodge'){p.y+=.19;p.z=0;}
    e.x=p.x;e.y=p.y;e.z=p.z;
    if(e.style==='bolt'){
@@ -516,9 +644,11 @@ export function duelPlan(a,b,distance=3,variant=0,gripLevel='heavy',squeeze=1,st
   // The pass after IK also reattaches the straps to the posed forearm.
   shieldReaction(A,beats,1,t);
   shieldReaction(B,beats,-1,t);
+  if(weapons.loss)insideFight(t,A,B,beats,weapons.release,final);
   for(const e of beats){
    const d=t-e.at;if(d<-.43||d>.32||e.kind==='feint')continue;
    const actor=e.side===1?A:B,victim=e.side===1?B:A;
+   if(e.kind==='elbow'||e.kind==='drive')continue;
    if(e.style==='bolt'){
     const hand=actor.joints.weapon,q=world(hand);
     rotateTo(hand,tip(actor,'bolt').sub(q),V(e.x,e.y,e.z).sub(q),pulse(d,-.43,-.19,.22));continue;
@@ -527,7 +657,17 @@ export function duelPlan(a,b,distance=3,variant=0,gripLevel='heavy',squeeze=1,st
    if(e.kind==='parry')reach(victim,combat[key(victim)],p,ease(d,-.29,-.01)*(1-ease(d,.102,.29)),.52);
    const end=weapons.loss?.event===e?Math.max(.101,weapons.loss.load.releaseTime):.101;
    const weight=ease(d,-.24,-.011)*(1-ease(d,end,end+.199));
-   if(e.style==='hammer'&&actor.joints.hammer){
+   if(e.kind==='ram'&&(e.riposte||e.brawl)){
+    const w=ease(d,-.255,-.066)*(1-ease(d,.184,.318));
+    if(w){
+     const give=.131*(1-ease(d,-.124,-.002)+ease(d,.102,.225));
+     const target=p.add(V(-e.side*give,0,0));
+     for(let i=0;i<4;i++){
+      if(i)shieldReaction(actor,beats,e.side,t);
+      bracePlate(actor,target,e.side,i?ease(w,.87,1):w,victim);
+     }
+    }
+   }else if(e.style==='hammer'&&actor.joints.hammer){
     const j=actor.joints;
     const ratio=1+j.hammer.position.y/(.395*actor.scale);
     if(e.kind==='shield'&&key(victim)==='r'&&weight>0){
