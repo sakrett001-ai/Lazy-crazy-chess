@@ -1,0 +1,12 @@
+{
+  "ok": true,
+  "pass_count": 56,
+  "suites": 4,
+  "bytes": 808202,
+  "gzip_bytes": 240074,
+  "cap": 1500000,
+  "missing": [],
+  "linked": [],
+  "embedded_media": false,
+  "inline_scripts": 1
+}

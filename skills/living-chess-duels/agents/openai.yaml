@@ -1,0 +1,14 @@
+interface:
+  display_name: Живые шахматы
+  short_description: Ставить и проверять 3D-поединки при взятиях в шахматах
+  default_prompt: Используй $living-chess-duels для постановки поединка на шахматной
+    доске и проверки результата хода.
+  icon_small: assets/icon.svg
+  icon_large: assets/icon.svg
+policy:
+  products:
+  - chatgpt
+  - codex
+  - api
+  - atlas
+  allow_implicit_invocation: true
