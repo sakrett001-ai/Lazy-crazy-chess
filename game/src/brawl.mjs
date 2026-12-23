@@ -36,8 +36,8 @@ export function insideSteps(path,side,e){
  const a=side===1,at=e.at;
  const put=(t,x1,x2,z1,z2,press=false)=>path.push({t:at+t,x:a?x1:x2,z:a?z1:z2,press});
  if(e.kind==='ram'&&e.brawl){
-  put(-.55,-.61,.86,-.04,.02);
-  put(-.33,-.50,.73,-.03,.015);
+  put(-.55,-.61,.762,-.04,.02);
+  put(-.33,-.50,.616,-.03,.015);
   put(-.018,-.38,.231,-.02,.018);
   put(.104,-.44,.17,-.02,.018);
   put(.315,-.61,.13,-.02,.04);
@@ -54,7 +54,7 @@ export function insideSteps(path,side,e){
    put(.335,-.821,.051,-.031,.03);
   }
  }else if(e.kind==='drive'){
-  put(-.247,-.82,.29,-.054,.036);
+  put(-.247,-.82,.235,-.054,.036);
   put(0,-.737,.185,-.051,.031);
   put(e.duration,-.737-drive.travel,.185-drive.travel,-.051,.031,true);
  }else if(e.riposte){

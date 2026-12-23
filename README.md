@@ -1,6 +1,14 @@
 # Lazy Crazy Chess · Живые шахматы
 
-**[Скачать Living-Chess-HD.html](https://github.com/sakrett001-ai/Lazy-crazy-chess/raw/refs/heads/main/game/Living-Chess-HD.html)** · [Шаг после удара, 14,7 с](https://github.com/sakrett001-ai/Lazy-crazy-chess/raw/refs/heads/main/game/review/Rooks-Recovery.mp4) · [Опора и шаг, 12,4 с](https://github.com/sakrett001-ai/Lazy-crazy-chess/raw/refs/heads/main/game/review/Rooks-Balance.mp4) · [Скелет в версии 0.8](https://github.com/sakrett001-ai/Lazy-crazy-chess/raw/refs/heads/main/game/review/Rooks-Skeleton.mp4) · [Бой ладей 0.7](https://github.com/sakrett001-ai/Lazy-crazy-chess/raw/refs/heads/main/game/review/Rooks-HD.mp4) · [Лёгкая версия](https://github.com/sakrett001-ai/Lazy-crazy-chess/raw/refs/heads/main/game/Living-Chess.html) · [Сборка и проверки](game/README.md)
+**[Сравнить стойки сверху, 9 с](https://raw.githubusercontent.com/sakrett001-ai/Lazy-crazy-chess/rook-weight-011/game/review/Rooks-Guard-Compare.mp4)** · [Полный бой со звуком, 9,2 с](https://raw.githubusercontent.com/sakrett001-ai/Lazy-crazy-chess/rook-weight-011/game/review/Rooks-Guard.mp4) · [Скачать Living-Chess-HD.html](https://raw.githubusercontent.com/sakrett001-ai/Lazy-crazy-chess/rook-weight-011/game/Living-Chess-HD.html) · [Лёгкая версия](https://raw.githubusercontent.com/sakrett001-ai/Lazy-crazy-chess/rook-weight-011/game/Living-Chess.html) · [Сборка и проверки](game/README.md)
+
+**Версия 0.13 · «Поединки» → «Рукопашная»**. Обе ладьи идут в бой левым плечом вперёд, прикрывая грудь щитом. При замахе белая уводит щит в сторону и разворачивает корпус вслед за правым плечом. На сравнении вверху версия 0.12, внизу новая стойка. Повтор замедлен в четыре раза.
+
+[![Стойка за щитом в начале боя](game/review/guard.jpg)](https://raw.githubusercontent.com/sakrett001-ai/Lazy-crazy-chess/rook-weight-011/game/review/Rooks-Guard.mp4)
+
+[Стойка и проверка контакта](game/docs/GUARD.md) · [Замеры плеч и кистей](game/review/guard-report.json) · [Проверка геометрии щитов и молотов](game/review/guard-check.json)
+
+**Версия 0.12** · [Сравнить шаг до и после](https://raw.githubusercontent.com/sakrett001-ai/Lazy-crazy-chess/rook-weight-011/game/review/Rooks-Stride-Compare.mp4) · [Бой со звуком](https://raw.githubusercontent.com/sakrett001-ai/Lazy-crazy-chess/rook-weight-011/game/review/Rooks-Stride.mp4) · [Шаг от бедра и измерения](game/docs/STRIDE.md) · [Бой в версии 0.11](https://raw.githubusercontent.com/sakrett001-ai/Lazy-crazy-chess/rook-weight-011/game/review/Rooks-Iron.mp4) · [Опора и щиты в 0.11](game/docs/WEIGHT.md) · [Сравнение версий 0.7–0.11](game/review/weight-report.json)
 
 **Версия 0.10 · «Поединки» → «Шаг после удара»**. Бой откроется на ответном таране. Следите за чёрной ладьёй. Золотая точка показывает центр масс на доске, розовый ромб учитывает скорость бойца. Кнопка «С коррекцией» переключает два варианта отступления без перемотки. Через полсекунды после удара особенно хорошо видно, успела ли ладья затормозить.
 
@@ -8,7 +16,7 @@
 
 [Как устроен шаг и что показали четыре удара](game/docs/RECOVERY.md) · [Замеры HD и SD](game/review/recovery-report.json)
 
-Для проверки разгона откройте **«Поединки» → «Опора и шаг»**. Нажмите «Дальше», чтобы посмотреть разгон сверху. Бирюзовым выделена площадь опоры, золотым — центр масс и направление взгляда. Кнопка со слоями меняет ракурс на том же кадре. До первого удара на пяти клетках белая ладья делает четыре переноса стопы вместо восьми.
+Для проверки разгона откройте **«Поединки» → «Опора и шаг»**. Нажмите «Дальше», чтобы посмотреть разгон сверху. Бирюзовым выделена площадь опоры, золотым — центр масс и направление взгляда. Кнопка со слоями меняет ракурс на том же кадре. До первого удара на пяти клетках белая ладья делает три шага.
 
 [![Стойка в начале боя](game/review/balance.jpg)](https://github.com/sakrett001-ai/Lazy-crazy-chess/raw/refs/heads/main/game/review/Rooks-Balance.mp4)
 
@@ -22,7 +30,7 @@
 
 Детальные модели и новые ограничения движения работают у белой и чёрной ладей. Для остальных пяти типов фигур сохранены прежние игровые модели. На доске движок по-прежнему использует лёгкую геометрию.
 
-Для игры без сети скачайте **Living-Chess-HD.html** (4,75 МБ). В эту сборку входят обе ладьи. **Living-Chess.html** (903 КБ) при открытии с диска использует упрощённые модели. Если разместить лёгкую версию на сервере вместе с `assets/rooks.bin.gz`, браузер запросит пакет (2,88 МБ) при первом осмотре ладьи или поединке с ней. При ошибке загрузки бой продолжится в SD. Нажмите «↻ HD» для повторной попытки.
+Для игры без сети скачайте **Living-Chess-HD.html** (4,76 МБ). В эту сборку входят обе ладьи. **Living-Chess.html** (911 КБ) при открытии с диска использует упрощённые модели. Если разместить лёгкую версию на сервере вместе с `assets/rooks.bin.gz`, браузер запросит пакет (2,88 МБ) при первом осмотре ладьи или поединке с ней. При ошибке загрузки бой продолжится в SD. Нажмите «↻ HD» для повторной попытки.
 
 Играйте вдвоём за одним экраном или против компьютера. Победителя определяет шахматный ход.
 
@@ -42,7 +50,7 @@
 
 | Раздел | Что в нём |
 |---|---|
-| [Игра 0.10](game/) | Автономная доска, правила, шесть стилей боя, рукопашная и восемь других сцен, тесты и видео |
+| [Игра 0.13](game/) | Автономная доска, правила, шесть стилей боя, рукопашная и восемь других сцен, тесты и видео |
 | [Постановка боёв](skills/living-chess-duels/SKILL.md) | Работа с позой, хватом, контактами, движением и проверкой сборки |
 | [Дуэли II](cinema-src/README.md) | Исходники предыдущего фильма, расчёты столкновений, реконструкция сцен для Blender и Godot |
 | [Предыдущая доска 0.2](prototypes/board/README.md) | Первый прототип с ландшафтом и анимированной пехотой |

@@ -117,7 +117,7 @@ export function articulate(f,o,t,beats,side){
  // contact; the remaining travel is taken by the lumbar joint and belt.
  const pitch=j.torso.rotation.x,yaw=j.torso.rotation.y,roll=j.torso.rotation.z;
  j.torso.rotation.x-=give*(1-contact)*live;
- const bend=(.55*pitch+give)*live,twist=(.66*yaw+.095*swing)*live;
+ const bend=(.55*pitch+give)*live,twist=(.66*yaw+.095*swing-(o.hipYaw||0))*live;
  a.pelvis.quaternion.copy(rot(-bend,-twist,-.65*roll*live));
  a.lumbar.quaternion.copy(rot(-.46*bend,-.44*twist,-.36*roll*live));
  a.lumbar.position.set(.008*roll,.075,-.016*bend).multiplyScalar(S);

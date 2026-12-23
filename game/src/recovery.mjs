@@ -27,6 +27,8 @@ export function catchPlan(walk,side,beat,next,reading,track){
  if(travel<=0)return null;
  const long=travel>.38;
  const need=clamp(-reading.margin*METRES/.5);
+ // Short catches skim the tile. Save the full lift for a long retreat.
+ const clearance=clamp(travel/.25,.35,1);
  const moves=[];
  function add(foot,a,b,from,to){
   moves.push({foot,start:atHit+a,land:atHit+b,from,to});
@@ -72,11 +74,12 @@ export function catchPlan(walk,side,beat,next,reading,track){
     roll=-.18*Math.sin(2*PI*u)*arc;
     p=m.from.clone().lerp(m.to,transferProgress(u,1));
    }
-   step.marks[i]=[side*(z-p.z)-footOffset(i),arc*(.043+.009*need),side*(p.x-x)];
+   step.marks[i]=[side*(z-p.z)-footOffset(i),arc*(.043+.009*need)*clearance,side*(p.x-x)];
    step.swing[i]=arc;
-   step.toeOff[i]=roll;
+   step.toeOff[i]=roll*clearance;
   }
-  const weight=at(d,.116,.225)*(1-at(d,span-.34,span-.06));
+  step.shift=.40*(step.swing[1]-step.swing[0]);
+  const weight=(long?at(d,.006,.074):at(d,.018,.175))*(1-at(d,span-.34,span-.06));
   return weight*(.014+.021*need);
  }
  function marker(t,margin){

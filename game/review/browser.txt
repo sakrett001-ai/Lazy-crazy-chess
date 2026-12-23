@@ -15,4 +15,4 @@ PASS  unarmed duel, six contact stops, rewind, resume, comparison settings and l
 PASS  rook grip, three impacts, seek, macro, 100/120% squeeze, reset, gallery and game
 PASS  360 × 640 touch board, move and undo
 PASS  WebGL disabled, flat board, checkmate and undo
-PASS  offline file, no page errors or HTTP requests (116.4s)
+PASS  offline file, no page errors or HTTP requests (90.9s)

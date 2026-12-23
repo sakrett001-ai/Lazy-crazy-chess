@@ -31,5 +31,5 @@ test('The charging and retreating HD boots keep their steps without the old ankl
  t.diagnostic(JSON.stringify({peakAnkleSpeed_m_s:maxima}));
  // These are regression thresholds for this clip, not physiological limits.
  assert.ok(maxima.approach<7.4&&maxima.exchange<8.5&&maxima.retreat<9.5);
- assert.equal(plan.events.filter(e=>e.kind==='step'&&e.side===1&&e.at<first).length,4);
+ assert.equal(plan.events.filter(e=>e.kind==='step'&&e.side===1&&e.at<first).length,3);
 });

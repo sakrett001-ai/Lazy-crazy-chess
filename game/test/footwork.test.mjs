@@ -28,7 +28,7 @@ test('Rooks start split, cover distance with longer steps and brace on both feet
     assert.ok(l.plant&&r.plant);
     narrowest=Math.min(narrowest,METRES*(l.t.x-r.t.x));
     if(!e.at||(e.side===1?a:b)===f)
-     stagger=Math.min(stagger,METRES*(l.t.z-r.t.z));
+     stagger=Math.min(stagger,(!e.at&&f===a&&steps.length%2?-1:1)*METRES*(l.t.z-r.t.z));
    }
   }
  }

@@ -1,0 +1,83 @@
+{
+  "hz": 120,
+  "scene": "HD, rook vs rook, variant 1, default grip. Simulation time.",
+  "advance_m": "Forward separation of successive planted forefoot anchors, starting from the forward foot.",
+  "hipLead_ms": "Time from the moving hip passing the other hip to the corresponding ankle passing the other ankle.",
+  "kneeLead_ms": "Same measure using the knee instead of the hip.",
+  "lateSpeed_m_s": "Mean forward speed at the midpoint of the hip joints, 210 to 110 ms before first impact.",
+  "results": [
+    {
+      "version": "0.11.0",
+      "order": "wb",
+      "distance": 5,
+      "impact": 1.175,
+      "approach_m": 1.6326,
+      "lateSpeed_m_s": 0.6057,
+      "steps": [
+        {
+          "foot": "right",
+          "advance_m": 0.3153,
+          "hipLead_ms": 0,
+          "kneeLead_ms": 33.3333,
+          "land_s": 0.3167
+        },
+        {
+          "foot": "left",
+          "advance_m": 0.5305,
+          "hipLead_ms": 0,
+          "kneeLead_ms": 16.6667,
+          "land_s": 0.5667
+        },
+        {
+          "foot": "right",
+          "advance_m": 0.3955,
+          "hipLead_ms": 0,
+          "kneeLead_ms": 16.6667,
+          "land_s": 0.7833
+        },
+        {
+          "foot": "left",
+          "advance_m": 0.4259,
+          "hipLead_ms": 0,
+          "kneeLead_ms": 16.6667,
+          "land_s": 1.125
+        }
+      ],
+      "defenderSteps": 2,
+      "allStepCues": 44
+    },
+    {
+      "version": "0.12.0",
+      "order": "wb",
+      "distance": 5,
+      "impact": 1.175,
+      "approach_m": 1.6317,
+      "lateSpeed_m_s": 1.4938,
+      "steps": [
+        {
+          "foot": "left",
+          "advance_m": 0.6218,
+          "hipLead_ms": 66.6667,
+          "kneeLead_ms": 33.3333,
+          "land_s": 0.4083
+        },
+        {
+          "foot": "right",
+          "advance_m": 0.5274,
+          "hipLead_ms": 91.6667,
+          "kneeLead_ms": 33.3333,
+          "land_s": 0.7833
+        },
+        {
+          "foot": "left",
+          "advance_m": 0.5453,
+          "hipLead_ms": 83.3333,
+          "kneeLead_ms": 33.3333,
+          "land_s": 1.1083
+        }
+      ],
+      "defenderSteps": 0,
+      "allStepCues": 32
+    }
+  ]
+}

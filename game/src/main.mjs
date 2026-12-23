@@ -1,3 +1,4 @@
+import {battleStep} from './combat-clock.mjs';
 import {loadRooks} from './rooks.mjs';
 import {duration} from './travel.mjs';
 import {Game,DEMOS,demo,PROMOTIONS} from './rules.mjs';
@@ -211,11 +212,11 @@ for(const b of all('[data-blow]'))b.onclick=()=>{
  showFight(g.play(s.from,s.to),false,{level:b.dataset.blow,strength:strength.map(x=>+x.value/100)});
 };
 let closeUp=null,inspection=false,highlights=[],comparison=null;
-function brawl(compare=false){
+function brawl(compare=false,directed=false){
  const s=demo('breach'),g=new Game(s.fen);
- showFight(g.play(s.from,s.to),false,{level:'heavy',strength:[1,1,1,1,1],showcase:true,compare,recover:true});
+ showFight(g.play(s.from,s.to),false,{level:'heavy',strength:[1,1,1,1,1],showcase:true,compare,directed,recover:true});
 }
-$('brawl').onclick=()=>brawl();
+$('brawl').onclick=()=>brawl(false,true);
 $('recoveryLab').onclick=()=>{
  brawl(true);
  analyse=true;overhead=true;chosen=1;
@@ -239,12 +240,12 @@ $('assist').onclick=()=>{
  lastFrame=performance.now();
 };
 $('stanceLab').onclick=()=>{
- $('brawl').click();
+ brawl();
  analyse=true;overhead=true;chosen=0;
  seekTo(0);
 };
 $('jointLab').onclick=()=>{
- $('brawl').click();
+ brawl();
  analyse=true;chosen=1;
  seekTo(plan.events.find(e=>e.kind==='elbow'&&e.rising).at);
 };
@@ -289,8 +290,8 @@ $('detail').onclick=()=>{
 function drawFight(){
  needRooks(record.piece==='r'||record.victim.type==='r');
  const snap=plan.weapons.reading(time);
- const near=(inspection||highlights.length>0)&&(closeUp??(!analyse&&(time-snap.at>.012&&time-snap.at<.205)));
- view.frame(time,near,paused?orbit:null,analyse&&overhead);
+ const near=!plan.directed&&(inspection||highlights.length>0)&&(closeUp??(!analyse&&(time-snap.at>.012&&time-snap.at<.205)));
+ view.frame(time,near,paused?orbit:null,analyse&&overhead,analyse);
  showJoints();
  $('seek').value=Math.round(time/plan.duration*10000);
  if(highlights.length){
@@ -354,7 +355,7 @@ function showFight(m,inGame=false,setting=null){
  rate=inGame&&$('cinema').value==='quick'?2:1;
  paused=false;time=0;cue=0;resetOrbit();lastFrame=performance.now();
  $('pause').textContent='Пауза';$('slow').textContent='×'+rate;
- sound.play('start',.6);frame(lastFrame);
+ (plan.directed?sound.combat:sound.play)('start',.6);frame(lastFrame);
 }
 function exitFight(){
  if(!record)return;
@@ -376,11 +377,14 @@ function frame(now){
   else if(age>=.216&&age<1.16&&plan.weapons.loss)k=.64;
   else if(age>-.37&&age<-.102)k=contact.level==='light'?.60:contact.level==='medium'?.82:1;
  }
- if(!paused)time+=dt*rate*k;
+ if(!paused){
+  if(plan.directed&&rate===1&&!analyse)time=battleStep(time,dt,plan.finish);
+  else time+=dt*rate*k;
+ }
  if(time>=plan.duration)return exitFight();
  drawFight();
  while(cue<plan.events.length&&plan.events[cue].at<=time){
-  const e=plan.events[cue++];sound.play(e.kind,e.power,Math.max(-1,Math.min(1,e.x*.65)));
+  const e=plan.events[cue++];(plan.directed?sound.combat:sound.play)(e.kind,e.power,Math.max(-1,Math.min(1,e.x*.65)));
  }
  if(!paused)job=requestAnimationFrame(frame);
 }

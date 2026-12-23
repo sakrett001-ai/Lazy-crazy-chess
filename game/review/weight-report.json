@@ -1,0 +1,96 @@
+{
+  "hz": 120,
+  "scene": "HD a4xf4, white first. Simulation time, default grip, variant 1.",
+  "columns": [
+    "white",
+    "black"
+  ],
+  "measurements": {
+    "lateralPath_m": "Sum of absolute board Z displacements of the midpoint of the hips, from start to final contact.",
+    "peakVerticalSpeed_m_s": "Same landmark. White before first hit. Black from the second hit to the first ram.",
+    "peakShieldSpeedAfterRam_m_s": "World speed of shield node, first 425 ms after own shield strike.",
+    "blackShieldPathBetweenElbows_m": "World path of shield node between the two elbow contacts."
+  },
+  "versions": [
+    {
+      "version": "0.7.0",
+      "lateralPath_m": [
+        0.77316,
+        0.97375
+      ],
+      "peakVerticalSpeed_m_s": [
+        1.96644,
+        0.37681
+      ],
+      "peakShieldSpeedAfterRam_m_s": [
+        11.29581,
+        12.20286
+      ],
+      "blackShieldPathBetweenElbows_m": 2.68018
+    },
+    {
+      "version": "0.8.0",
+      "lateralPath_m": [
+        0.77316,
+        0.97375
+      ],
+      "peakVerticalSpeed_m_s": [
+        1.96644,
+        0.37681
+      ],
+      "peakShieldSpeedAfterRam_m_s": [
+        11.21749,
+        12.03289
+      ],
+      "blackShieldPathBetweenElbows_m": 2.68425
+    },
+    {
+      "version": "0.9.0",
+      "lateralPath_m": [
+        4.12969,
+        3.23187
+      ],
+      "peakVerticalSpeed_m_s": [
+        1.45192,
+        2.4748
+      ],
+      "peakShieldSpeedAfterRam_m_s": [
+        13.53929,
+        12.29114
+      ],
+      "blackShieldPathBetweenElbows_m": 2.7673
+    },
+    {
+      "version": "0.10.0",
+      "lateralPath_m": [
+        3.61991,
+        3.10486
+      ],
+      "peakVerticalSpeed_m_s": [
+        1.63275,
+        2.15048
+      ],
+      "peakShieldSpeedAfterRam_m_s": [
+        13.78789,
+        12.80586
+      ],
+      "blackShieldPathBetweenElbows_m": 2.76774
+    },
+    {
+      "version": "0.11.0",
+      "lateralPath_m": [
+        1.30947,
+        1.30497
+      ],
+      "peakVerticalSpeed_m_s": [
+        0.2381,
+        0.85471
+      ],
+      "peakShieldSpeedAfterRam_m_s": [
+        7.56685,
+        7.23084
+      ],
+      "blackShieldPathBetweenElbows_m": 1.03981
+    }
+  ]
+}
