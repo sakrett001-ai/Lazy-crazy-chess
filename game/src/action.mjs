@@ -1,3 +1,5 @@
+import {METRES} from './flight.mjs';
+import {hammerSequence,resetHammer,hammerExtent} from './weapon.mjs';
 // All distances are board squares. The choreography has no reference to game state.
 import {Vector3,Quaternion,Euler} from 'three';
 import {shieldReaction} from './cast.mjs';
@@ -140,6 +142,7 @@ function upper(f,o){
 }
 
 export function pose(f,action='idle',phase=0,amount=1,direction=0){
+ resetHammer(f);
  const a=action.toLowerCase(),weight=limit(amount),moving=a==='walk'||a==='run';
  const attack=a==='attack',guard=(attack||a==='guard'||a==='hit')?weight:0;
  const hit=attack?pulse(phase,.26,.51,.8)*weight:0,load=attack?pulse(phase,0,.26,.5)*weight:0;
@@ -332,6 +335,32 @@ function reach(f,style,target,amount,ratio=1){
  }else rotateTo(hand,tip(f,style).sub(grip),target.clone().sub(grip),amount);
 }
 
+// Once opposing contact is gone the hammer follows its own trajectory. Its
+// smooth tail still has to pass through the opening fingers. Withdraw the
+// palm along that axis, with a two-link elbow solve and no force on the prop.
+function clearGrip(f,age,launch,load){
+ if(age<0||age>.118)return;
+ const {rightArm:arm,rightFore:fore,weapon:hand,hammer}=f.joints;
+ const a=world(arm),elbow=world(fore),wrist=world(hand);
+ const u=elbow.distanceTo(a),v=wrist.distanceTo(elbow);
+ const initial=load.sample(load.releaseTime),t=Math.min(age,.066);
+ const withdraw=initial.slip+Math.max(1.6,launch.axisSpeed)*t+28*t*t;
+ const target=world(hammer,V(0,-withdraw/METRES,0));
+ const weight=1-ease(age,.054,.118);
+ const aim=wrist.lerp(target,weight).sub(a);
+ const radius=limit(aim.length(),Math.abs(u-v)+.0001,u+v-.0001);
+ const ray=aim.normalize(),pole=elbow.clone().sub(a);
+ pole.addScaledVector(ray,-pole.dot(ray)).normalize();
+ const l=(radius*radius+u*u-v*v)/(2*radius);
+ const upper=ray.clone().multiplyScalar(l).addScaledVector(pole,sqrt(Math.max(0,u*u-l*l)));
+ const natural=hand.getWorldQuaternion(new Quaternion());
+ const alignment=hammer.getWorldQuaternion(new Quaternion()).multiply(qrot(0,-initial.twist,0));
+ rotateTo(arm,elbow.sub(a),upper,1);
+ const mid=world(fore);
+ rotateTo(fore,world(hand).sub(mid),a.addScaledVector(ray,radius).sub(mid),1);
+ hand.quaternion.copy(fore.getWorldQuaternion(new Quaternion()).invert().multiply(natural.slerp(alignment,weight)));
+}
+
 function mark(actor,victim,e){
  if(e.kind==='parry'){
   const c=world(actor.joints.rightArm),d=world(victim.joints.rightArm);
@@ -417,7 +446,7 @@ function perform(f,path,beats,side,t,final){
  }
 }
 
-export function duelPlan(a,b,distance=3,variant=0){
+export function duelPlan(a,b,distance=3,variant=0,gripLevel='heavy',squeeze=1,strength){
  if(!(a in size)||!(b in size))throw new RangeError('Unknown combatant');
  distance=limit(distance,1,7);
  const beats=script(a,b,variant,distance),events=[],arrows=[];
@@ -436,6 +465,7 @@ export function duelPlan(a,b,distance=3,variant=0){
   }
   events.push(cue);
  }
+ const weapons=hammerSequence(a,b,beats,gripLevel,squeeze,strength);
  const paths=[placement(1,a,a,b,beats,distance,variant),placement(-1,b,a,b,beats,distance,variant)];
  const final=clock,duration=clock+1.35;
  const fall={at:clock+.79,kind:'fall',side:1,x:1,y:.025,z:0,power:.59};
@@ -447,6 +477,7 @@ export function duelPlan(a,b,distance=3,variant=0){
  events.sort((x,y)=>x.at-y.at);
  let boundA=null,boundB=null;
  function base(t,A,B){
+  weapons.grip(t,A,1,beats);weapons.grip(t,B,-1,beats);
   perform(A,paths[0],beats,1,t,final);
   perform(B,paths[1],beats,-1,t,final);
  }
@@ -467,12 +498,24 @@ export function duelPlan(a,b,distance=3,variant=0){
   }
   base(fall.at,A,B);const p=point(B,'body');
   fall.x=p.x;fall.z=p.z;
+  if(weapons.loss){
+   held(weapons.release,A,B);
+   weapons.launchFrom(A,B,weapons.loss.side===1?B:A,events);
+  }
   boundA=A;boundB=B;
  }
  function sample(t,A,B){
   t=limit(t,0,duration);
   if(A!==boundA||B!==boundB)resolve(A,B);
+  held(t,A,B);weapons.free(t,A,B);
+  if(weapons.loss)clearGrip(weapons.loss.side===1?A:B,t-weapons.release,weapons.launch,weapons.loss.load);
+ }
+ function held(t,A,B){
   base(t,A,B);
+  // Solve against this instant's plate normal, including when rewinding.
+  // The pass after IK also reattaches the straps to the posed forearm.
+  shieldReaction(A,beats,1,t);
+  shieldReaction(B,beats,-1,t);
   for(const e of beats){
    const d=t-e.at;if(d<-.43||d>.32||e.kind==='feint')continue;
    const actor=e.side===1?A:B,victim=e.side===1?B:A;
@@ -482,10 +525,24 @@ export function duelPlan(a,b,distance=3,variant=0){
    }
    const p=e.kind==='dodge'?V(e.x,e.y,e.z):mark(actor,victim,e);
    if(e.kind==='parry')reach(victim,combat[key(victim)],p,ease(d,-.29,-.01)*(1-ease(d,.102,.29)),.52);
-   reach(actor,e.style,p,ease(d,-.24,-.011)*(1-ease(d,.101,.30)));
+   const end=weapons.loss?.event===e?Math.max(.101,weapons.loss.load.releaseTime):.101;
+   const weight=ease(d,-.24,-.011)*(1-ease(d,end,end+.199));
+   if(e.style==='hammer'&&actor.joints.hammer){
+    const j=actor.joints;
+    const ratio=1+j.hammer.position.y/(.395*actor.scale);
+    if(e.kind==='shield'&&key(victim)==='r'&&weight>0){
+     const n=V(0,0,1).applyQuaternion(victim.joints.shield.getWorldQuaternion(new Quaternion()));
+     for(let i=0;i<(weight>.9?6:1);i++){
+      reach(actor,e.style,p.clone().addScaledVector(n,hammerExtent(actor,n)),i?ease(weight,.9,1):weight,ratio);
+     }
+     // Contact marker is projected from the centre onto the shield plane.
+     const center=world(j.hammer,V(0,.395*actor.scale,0));
+     j.weaponTip.position.copy(j.weapon.worldToLocal(center.addScaledVector(n,-hammerExtent(actor,n))));
+    }else reach(actor,e.style,p,weight,ratio);
+   }else reach(actor,e.style,p,weight);
   }
   shieldReaction(A,beats,1,t);
   shieldReaction(B,beats,-1,t);
  }
- return {duration,events,arrows,sample,finish:clock};
+ return {duration,events,arrows,sample,finish:clock,weapons};
 }

@@ -1,0 +1,34 @@
+{
+  "source": "Physika 0.2.1 / scripts/impact.py",
+  "units": {
+    "impulse": "N s",
+    "speed": "m/s"
+  },
+  "hammerKg": 2.7,
+  "shieldEffectiveKg": 18.0,
+  "synthetic": true,
+  "rest": {
+    "impulse": 0.0,
+    "speed": 0.0,
+    "momentumError": 0.0,
+    "stepDelta": 0.0
+  },
+  "light": {
+    "impulse": 4.993204,
+    "speed": 2.08,
+    "momentumError": 0.0002107,
+    "stepDelta": 0.0
+  },
+  "medium": {
+    "impulse": 10.994911,
+    "speed": 4.58,
+    "momentumError": 0.0,
+    "stepDelta": 0.0
+  },
+  "heavy": {
+    "impulse": 24.006844,
+    "speed": 10.0,
+    "momentumError": 0.0004292,
+    "stepDelta": 0.0
+  }
+}

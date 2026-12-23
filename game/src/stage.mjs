@@ -62,7 +62,7 @@ function effects(stage){
  mesh(bolt,new T.CylinderGeometry(.006,.007,.32,6).rotateX(pi/2),mat(0x643e2b));
  mesh(bolt,new T.ConeGeometry(.022,.065,5).rotateX(pi/2),mat(0xffe1ab),0,0,.18);
  for(const i of [-1,1])mesh(bolt,new T.BoxGeometry(.002,.02,.055),mat(0xd44836),0,i*.009,-.14);
- const finite=new Set(['ram','body','parry','shield','finish','fall','step']);
+ const finite=new Set(['ram','body','parry','shield','finish','fall','step','clang']);
  return (t,plan)=>{
   bolt.visible=false;
   for(const a of plan.arrows)if(t>=a.start&&t<a.at){
@@ -117,6 +117,9 @@ export function stage(element){
  game.add(feet);feet.frustumCulled=false;
  const tmp=new T.Object3D(),stillMat=new T.MeshStandardMaterial({vertexColors:true,metalness:.10,roughness:.7,side:T.DoubleSide});
  const fx=effects(fight);let finish;
+ const weaponShade=mesh(fight,shadow,shadeMat);weaponShade.scale.set(.58,.38,1);
+ const wristCamera={offset:V(-.30,-.15,-.253)};
+
  function cinematic(){(finish??=ink(renderer))(scene,camera)}
  let width,height,aspect,mode,plan,A,B,hero;
  function enter(m){
@@ -204,29 +207,48 @@ export function stage(element){
   camera.position.copy(aim).add(V(0,distance*lift,distance));
   camera.lookAt(aim);cinematic();
  }
- function start(m,variant){
+ function start(m,variant,setting){
   detach(hero);detach(A);detach(B);enter('fight');
   A=actor(m.piece,m.color);B=actor(m.victim.type,m.victim.color);
   attach(A,fight);attach(B,fight);
   const d=coord(m.to).sub(coord(m.from));
-  plan=duelPlan(A.type,B.type,Math.max(Math.abs(d.x),Math.abs(d.z)),variant);
+  plan=duelPlan(A.type,B.type,Math.max(Math.abs(d.x),Math.abs(d.z)),variant,setting?.level,1,setting?.strength);
   plan.sample(0,A,B);return plan;
  }
- function frame(t){
+ function frame(t,macro=false){
   resize();plan.sample(t,A,B);
   for(const f of [A,B]){
    f.shade.position.set(f.root.position.x,.006,f.root.position.z);
    f.shade.rotation.y=pi/2;
   }
   const bump=fx(t,plan),progress=t/plan.duration,df=t-plan.finish;
+  const w=plan.weapons;
+  weaponShade.visible=false;
+  let air=0;
+  if(w.trajectory&&t>=w.release){
+   const age=t-w.release,body=w.trajectory.sample(age);
+   const h=body.center.multiplyScalar(1/1.7);
+   weaponShade.position.set(h.x,.006,h.z);weaponShade.visible=true;
+   weaponShade.scale.set(.41+h.y*.33,.26+h.y*.21,1);
+   air=smooth(bound(age/.42))*(1-smooth(bound((age-1.1)/.38)));
+  }
+  if(macro){
+   const aim=B.joints.weapon.getWorldPosition(V());
+   camera.position.copy(aim).add(wristCamera.offset);
+   camera.lookAt(aim);cinematic();return;
+  }
   const fade=smooth(bound((df+.47)/.47))*(1-smooth(bound((df-.08)/.52)));
   const left=A.root.position,right=B.root.position;
   const center=.5*(left.x+right.x),span=Math.abs(left.x-right.x);
   const s=Math.max(1.6,span+1.67+bound(df*2)*.81);
-  const distance=Math.max(s*(aspect<.78?1.64:1.86)/aspect,3.28+(A.type==='n'||B.type==='n'?.45:0)+.34*Math.cos(t*1.6)-.29*fade);
-  const arc=.21*Math.sin(4.7*progress-.77);
+  const distance=air*1.12+Math.max(s*(aspect<.78?1.64:1.86)/aspect,3.28+(A.type==='n'||B.type==='n'?.45:0)+.34*Math.cos(t*1.6)-.29*fade);
+  const arc=.21*Math.sin(4.7*progress-.77)-air*.44;
   const focus=V(center+.07*Math.sin(t*2),.65+.045*Math.cos(t*2.8)-bound(df)*.16,0);
-  camera.position.set(center+distance*Math.sin(arc),focus.y+distance*(.122+.044*Math.sin(t*2.46)),distance*Math.cos(arc));
+  if(air>0){
+   const aim=w.trajectory.sample(t-w.release).center.multiplyScalar(1/1.7);
+   focus.lerp(aim,.36*air);
+  }
+  camera.position.set(center+distance*Math.sin(arc),focus.y+distance*(.122+.044*Math.sin(t*2.46)+air*.085),distance*Math.cos(arc));
   camera.lookAt(focus);camera.rotateZ(.019*Math.sin(2*t)+bump*.017*Math.cos(t*93));
   camera.position.x+=.026*bump*Math.sin(123*t);camera.position.y+=.021*bump*Math.sin(101*t);
   cinematic();
