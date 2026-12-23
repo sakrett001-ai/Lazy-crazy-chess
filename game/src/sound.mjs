@@ -118,6 +118,10 @@ function play(kind,power=1,pan=0){
     case 'body':drum(0,.86);note(1850,340,.17,.25,0,'air');break;
     case 'ram':drum(0,1.11,70);steel(319,.32);drum(.105,.33,98);break;
     case 'finish':drum(0,1.15,71);steel(618,.79);drum(.16,.51,66);break;
+    case 'loose':
+      note(1300,190,.21,.25,0,'air',.015);note(325,91,.09,.13,0,'triangle');steel(1720,.34);break;
+    case 'clang':
+      drum(0,.84,92);steel(711,.9);note(1220,90,.28,.21,.02,'air');break;
     case 'fall':
       drum(0,.91,74);drum(.112,.38,105);
       note(925,165,.54,.37,.02,'air',.04);break;

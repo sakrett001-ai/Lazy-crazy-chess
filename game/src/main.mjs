@@ -108,6 +108,7 @@ function schedule(){
 }
 function idle(){
  cancelAnimationFrame(job);sound.stop();lock(false);record=null;selected=null;paused=false;time=0;
+ $('telemetry').hidden=true;inspection=false;closeUp=null;
  $('caption').textContent='';$('transport').hidden=true;$('inspector').hidden=true;
  document.body.dataset.mode='board';board();info();schedule();
 }
@@ -150,15 +151,72 @@ function play(from,to,promotion){
 }
 let lastFrame,playingMove=false,cue=0;
 const alternates=new Map();
-function showFight(m,inGame=false){
+const fingerNames=['Большой','Указательный','Средний','Безымянный','Мизинец'];
+const strength=[];
+const meters=fingerNames.map(name=>{
+ const line=document.createElement('div');
+ line.innerHTML='<span>'+name+'</span><i></i><b>0 Н</b>';$('forces').append(line);
+ const label=document.createElement('label'),slider=document.createElement('input'),value=document.createElement('output');
+ slider.type='range';slider.min='85';slider.max='150';slider.step='1';slider.value='100';
+ slider.setAttribute('aria-label',name);
+ slider.oninput=()=>value.value=slider.value+'%';slider.oninput();
+ strength.push(slider);label.append(name,slider,value);$('adjust').append(label);
+ return line;
+});
+function pressure(n){for(const s of strength){s.value=n;s.oninput()}}
+$('tighten').onclick=()=>pressure(120);$('normal').onclick=()=>pressure(100);
+for(const b of all('[data-blow]'))b.onclick=()=>{
+ const s=demo('breach'),g=new Game(s.fen);
+ showFight(g.play(s.from,s.to),false,{level:b.dataset.blow,strength:strength.map(x=>+x.value/100)});
+};
+let closeUp=null,inspection=false;
+function drawFight(){
+ const snap=plan.weapons.reading(time);
+ const near=inspection&&(closeUp??(time-snap.at>.012&&time-snap.at<.205));
+ view.frame(time,near);
+ $('seek').value=Math.round(time/plan.duration*10000);
+ if(!inspection)return;
+ if($('macro').classList.contains('active')!==near){
+  $('macro').classList.toggle('active',near);
+  $('macro').textContent=near?'Арена':'Кисть';
+ }
+ const settled=plan.weapons.trajectory?.samples.at(-1).t;
+ const state={held:'Удерживает',sliding:'Скольжение',recovered:'Хват восстановлен',released:snap.airborne?'Молот в полёте':time-snap.release<settled?'Отскок':'Молот на доске'};
+ $('gripState').textContent=time<snap.at?'Подготовка':state[snap.state];
+ const f=n=>(Math.abs(n)<.05?0:n).toFixed(1).replace('.',',');
+ $('meterTitle').textContent='ЧЁРНЫЕ · '+f(snap.impulse)+' Н·с';
+ $('gripData').textContent=(time<snap.at?'Удар '+f(snap.impulse)+' Н·с':Math.round((time-snap.at)*1000)+' мс')+' · '+f(snap.slip*1000)+' мм';
+ for(const [index,line] of meters.entries()){
+  const force=snap.forces[index];
+  line.lastElementChild.textContent=Math.round(force)+' Н';
+  line.style.setProperty('--f',Math.min(100,force*1.22)+'%');
+ }
+}
+$('macro').onclick=()=>{
+ closeUp=!$('macro').classList.contains('active');drawFight();
+};
+function seekTo(t){
+ if(!record)return;
+ if(!paused)$('pause').click();
+ time=Math.max(0,Math.min(t,plan.duration-.001));
+ cue=plan.events.findIndex(e=>e.at>time);if(cue<0)cue=plan.events.length;
+ drawFight();
+}
+$('seek').oninput=e=>seekTo(+e.target.value*plan.duration/10000);
+$('moment').onclick=()=>seekTo(plan.weapons.monitored.at+.103);
+function showFight(m,inGame=false,setting=null){
  if(!view||!m?.victim)return;
  clearTimeout(cpuTimer);cancelAnimationFrame(job);lock(true);
  record=m;playingMove=inGame;
  document.body.dataset.mode='fight';$('transport').hidden=false;
  $('caption').textContent=names[m.piece]+'  ×  '+names[m.victim.type]+'   ·   '+m.from+'–'+m.to;
  const key=m.piece+m.victim.type;
- variant=alternates.get(key)??(key==='rr'?1:0);alternates.set(key,1-variant);
- plan=view.start(m,variant);
+ variant=setting?1:(alternates.get(key)??(key==='rr'?1:0));
+ if(!setting)alternates.set(key,1-variant);
+ plan=view.start(m,variant,setting);inspection=!!setting&&!!plan.weapons.monitored;closeUp=null;
+ $('macro').hidden=$('moment').hidden=$('telemetry').hidden=!inspection;
+ $('macro').classList.remove('active');$('macro').textContent='Кисть';
+ if(inspection)$('caption').textContent='Ладьи  ·  '+({light:'Лёгкий',medium:'Средний',heavy:'Сильный'})[setting.level]+' удар'+(setting.strength.every(k=>k===setting.strength[0])?'  ·  Хват '+Math.round(100*setting.strength[0])+'%':'  ·  Свой хват');
  rate=inGame&&$('cinema').value==='quick'?2:1;
  paused=false;time=0;cue=0;lastFrame=performance.now();
  $('pause').textContent='Пауза';$('slow').textContent='×'+rate;
@@ -172,10 +230,18 @@ function frame(now){
  if(!record)return;
  const dt=Math.min(.145,Math.max(0,now-lastFrame)/1000);lastFrame=now;
  const slow=Math.abs(time-plan.finish)<.105&&rate===1;
- if(!paused)time+=dt*rate*(slow?.54:1);
+ const contact=plan.weapons.monitored;
+ const age=contact?time-contact.at:-10;
+ let k=slow?.54:1;
+ if(contact&&rate<=1){
+  if(inspection&&age>=-.102&&age<.216)k=.138;
+  else if(age>=-.036&&age<.26)k=.43;
+  else if(age>=.216&&age<1.16&&plan.weapons.loss)k=.64;
+  else if(age>-.37&&age<-.102)k=contact.level==='light'?.60:contact.level==='medium'?.82:1;
+ }
+ if(!paused)time+=dt*rate*k;
  if(time>=plan.duration)return exitFight();
- view.frame(time);
- $('timeline').firstElementChild.style.width=(time/plan.duration*100)+'%';
+ drawFight();
  while(cue<plan.events.length&&plan.events[cue].at<=time){
   const e=plan.events[cue++];sound.play(e.kind,e.power,Math.max(-1,Math.min(1,e.x*.65)));
  }
@@ -267,14 +333,14 @@ document.addEventListener('keydown',e=>{
 });
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&record&&!paused)$('pause').click()});
 new ResizeObserver(()=>{
- if(record)view.frame(time);else if(tab==='cast')inspect();else if(!busy)board();
+ if(record)drawFight();else if(tab==='cast')inspect();else if(!busy)board();
 }).observe(world);
 canvasRecovery();
 function canvasRecovery(){
  $('stage').querySelector('canvas')?.addEventListener('webglcontextrestored',()=>{
-  if(record)view.frame(time);else if(tab==='cast')inspect();else board();
+  if(record)drawFight();else if(tab==='cast')inspect();else board();
  });
 }
 idle();
 // Read-only instrumentation for offline browser checks.
-window.chessView=()=>({fen:game.fen,tab,busy,selected,mode:document.body.dataset.mode,ply:game.history.length,paused,time,variant,render:view?.stats()});
+window.chessView=()=>({fen:game.fen,tab,busy,selected,mode:document.body.dataset.mode,ply:game.history.length,paused,time,variant,grip:record?plan.weapons.reading(time):null,render:view?.stats()});

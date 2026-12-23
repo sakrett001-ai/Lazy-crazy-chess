@@ -193,6 +193,114 @@ def special_moves(page):
     print('PASS  castling, en passant, promotion with capture, cancellation and undo on both sides')
 
 
+def rook_grip(page):
+    # Start from a non-empty game. Demos must neither advance it nor reset it.
+    idle(page, 0, fen=START)
+    move(page, 'e2e4')
+    fen = idle(page, 1)['fen']
+    page.click('[data-tab=duels]')
+    idle(page, 1, tab='duels', fen=fen)
+    controls = page.locator('#adjust input')
+    assert controls.count() == 5
+
+    def strength():
+        return controls.evaluate_all('inputs => inputs.map(i=>+i.value)')
+
+    def begin(level):
+        page.click(f'[data-blow={level}]')
+        view = state(page, mode='fight', busy=True, tab='duels', ply=1, fen=fen)
+        assert view['grip']['level'] == level
+        assert page.is_visible('#telemetry') and page.locator('#forces b').count() == 5
+        return view['grip']['impulse']
+
+    def inspect():
+        return state(page, mode='fight', busy=True, paused=True, ply=1, fen=fen)
+
+    def leave():
+        page.click('#skip')
+        assert idle(page, 1, tab='duels', fen=fen)['grip'] is None
+        assert not page.is_visible('#telemetry') and not page.is_visible('#transport')
+
+    assert strength() == [100]*5
+    light = begin('light')
+    page.press('#seek', 'Home')  # seeking during playback must pause
+    assert inspect()['time'] == 0
+    page.click('#moment')
+    shot = inspect()
+    assert shot['grip']['state'] == 'held' and shot['grip']['release'] is None
+    assert page.is_visible('#macro.active')
+    page.click('#macro')
+    assert not page.is_visible('#macro.active') and inspect()['time'] == shot['time']
+    page.click('#macro')
+    assert page.is_visible('#macro.active')
+    leave()
+
+    medium = begin('medium')
+    page.click('#moment')  # jump to the contact, also pausing playback
+    assert inspect()['grip']['state'] == 'sliding'
+    page.press('#seek', 'End')
+    saved = inspect()['grip']
+    assert saved['state'] == 'recovered' and saved['release'] is None
+    assert .005 < saved['slip'] < .015 and min(saved['forces']) > 0
+    leave()
+
+    heavy = begin('heavy')
+    assert light < medium < heavy
+    page.click('#moment')
+    shot = inspect()
+    grip = shot['grip']
+    assert grip['state'] == 'sliding' and shot['time'] < grip['release']
+    assert 0 < sum(n > 0 for n in grip['forces']) < 5
+    # Derive the slider scale from the actual contact time.
+    pos = float(page.input_value('#seek')) / shot['time']
+    page.fill('#seek', str(round((grip['release']+.10)*pos)))
+    flying = inspect()['grip']
+    assert flying['state'] == 'released' and flying['airborne']
+    assert flying['forces'] == [0]*5 and flying['palmForce'] == 0
+    page.press('#seek', 'End')
+    landed = inspect()['grip']
+    assert landed['state'] == 'released' and not landed['airborne']
+    page.press('#seek', 'Home')
+    restored = inspect()['grip']
+    assert restored['state'] == 'held' and min(restored['forces']) > 0
+    page.click('#moment')
+    assert inspect()['grip'] == grip
+    leave()
+
+    page.click('#bench summary')
+    controls.nth(3).press('ArrowRight')
+    assert strength() == [100,100,100,101,100]
+    page.click('#tighten')
+    assert strength() == [120]*5
+    assert begin('heavy') == heavy
+    page.press('#seek', 'End')
+    retained = inspect()['grip']
+    assert retained['state'] == 'recovered' and retained['release'] is None
+    assert retained['slip'] < landed['slip'] and sum(retained['forces']) > 0
+    leave()
+    page.click('#normal')
+    assert strength() == [100]*5
+    assert begin('heavy') == heavy
+    page.click('#moment')
+    assert inspect()['grip'] == grip
+    page.press('#seek', 'End')
+    assert inspect()['grip'] == landed
+    leave()
+
+    page.click('[data-tab=cast]')
+    page.click('[data-piece=r]')
+    page.click('[data-team=b]')
+    page.click('#hands')
+    assert state(page, mode='cast', tab='cast', ply=1, fen=fen)['grip'] is None
+    assert page.is_visible('#hands.active') and page.is_enabled('#attack')
+    page.click('[data-tab=game]')
+    idle(page, 1, tab='game', fen=fen)
+    assert 'e4' in page.inner_text('#history')
+    page.click('#undo')
+    idle(page, 0, fen=START)
+    print('PASS  rook grip, three impacts, seek, macro, 100/120% squeeze, reset, gallery and game')
+
+
 def check(browser, scenario, **viewport):
     errors = []
     ctx = browser.new_context(offline=True, service_workers='block', **viewport)
@@ -226,6 +334,7 @@ def main():
                 if webgl:
                     check(browser, desktop)
                     check(browser, special_moves)
+                    check(browser, rook_grip)
                     check(browser, mobile, viewport={'width': 360, 'height': 640},
                           is_mobile=True, has_touch=True)
                 else:

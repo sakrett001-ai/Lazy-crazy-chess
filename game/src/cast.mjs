@@ -1,7 +1,10 @@
+import {HEEL,RADIUS,TOP} from './hammer-shape.mjs';
 // Living Chess. Millimetres in the workshop, one board square in the scene.
 // Batches are rigid joint-local geometry. All actors of one outfit share them.
 import * as T from 'three';
 import {addHead} from './faces.mjs';
+import {createDigits,rookPalm,setFingers} from './digits.mjs';
+export {setFingers};
 
 const size={p:.86,r:1.08,b:1.01,k:1.06,q:.99,n:.72};
 const reach={p:[0,620,358],n:[0,745,430],b:[0,620,0],k:[0,560,0],q:[0,0,420],r:[0,395,0]};
@@ -216,10 +219,11 @@ function arms(top,fore,t,c,s,white){
  }
 }
 function hand(m,t,c,s,white){
+ if(t==='r')return rookPalm(m,c,s);
  // Four overlapping curled digits follow an imaginary 18 mm grip.
  // The thumb crosses the top two. The other hand can open for balance.
  const free=s>0&&(t==='b'||t==='q'||t==='n');
- const plate=t==='r'||t==='k'||t==='n',glove=t==='q'||t==='k'?c.deep:t==='n'?c.hide:plate?c.steel:c.hide;
+ const plate=t==='k'||t==='n',glove=t==='q'||t==='k'?c.deep:t==='n'?c.hide:plate?c.steel:c.hide;
  const finger=t==='n'?c.hide:t==='k'?c.edge:plate?c.metal:t==='b'||t==='q'?(white?0xd1a17b:0xaa7155):glove;
  const d={p:.93,r:1.19,b:.97,q:.82,n:1.04,k:1.09}[t];
  const palm=t==='k'?c.deep:t==='n'?c.steel:plate?c.metal:glove;
@@ -229,11 +233,6 @@ function hand(m,t,c,s,white){
   if(t==='k'){
    m.oval(c.edge,s*28*d,1,-10*d,4*d,15*d,12*d,8);
    m.oval(c.gem,s*32*d,1,-10*d,4*d,10*d,7*d,6);
-  }else if(t==='r'){
-   for(const y of [-13,0,13]){
-    m.box(c.steel,s*29*d,y*d,-9*d,7*d,11*d,24*d);
-    m.box(c.edge,s*32*d,(y-4)*d,-9*d,3*d,2*d,25*d);
-   }
   }else{
    m.rail(c.edge,[[s*26*d,-16*d,-21*d],[s*31*d,0,-7*d],[s*26*d,16*d,-21*d]],2.5*d);
   }
@@ -283,9 +282,17 @@ function armsRight(m,t,c,white){
   for(let i=-54;i<=53;i+=18)m.rod(c.pad,[0,i,0],[0,i+3,0],12,12,7,false);
  }
  if(t==='r'){
-  m.rod(c.hide,[0,-131,0],[0,454,0],14,17,9);
-  for(let y of [-115,-56,45,289,302])m.rod(c.edge,[0,y,0],[0,y+9,0],20,20,8);
-  m.oval(c.edge,0,-145,0,26,29,24,7);
+  m.rod(c.hide,[0,-HEEL+22,0],[0,TOP,0],RADIUS,RADIUS,20);
+  for(let y of [-77,-56,45])m.rod(c.pad,[0,y,0],[0,y+4,0],15.05,15.05,20,false);
+  for(let y of [289,302])m.rod(c.edge,[0,y,0],[0,y+9,0],20,20,8);
+  // Flush ferrule. A protruding ball would snag closed fingers during
+  // axial slip, while this brass cap can pass through the same channel.
+  const ferrule=Array.from({length:7},(_,i)=>{
+   const a=i*Math.PI/12;
+   return [-HEEL-RADIUS*Math.cos(a),Math.max(.01,RADIUS*Math.sin(a))];
+  });
+  m.loft(c.edge,[...ferrule,[-HEEL+22,RADIUS]],20);
+  m.rod(c.deep,[0,-HEEL+6,0],[0,-HEEL+13,0],15.05,15.05,20,false);
   m.box(c.steel,0,395,0,119,138,220);
   for(let s of [-1,1]){
    m.box(c.edge,0,395,s*106,125,147,17);
@@ -561,7 +568,7 @@ export function createFighter(type,color){
  const t=type,c=colors[color],white=color==='w',rider=t==='n';
  const scale=size[t],s=scale*.001,key=color+t;
  const root=new T.Group();root.name=key;root.userData={type,color};
- const joints={};
+ const joints={},digits={};
  function joint(name,parent,x=0,y=0,z=0){
   const o=new T.Group();o.name=name;o.position.set(x*s,y*s,z*s);
   parent.add(o);return joints[name]=o;
@@ -591,7 +598,12 @@ export function createFighter(type,color){
   paint(arm);paint(fore);
   const hold=joint(side<0?'weapon':'guard',fore,0,-121,154);
   if(side<0){
-   paint(hold,m=>{hand(m,t,c,side,white);if(t!=='q')armsRight(m,t,c,white);});
+   paint(hold,m=>{hand(m,t,c,side,white);if(t!=='q'&&t!=='r')armsRight(m,t,c,white);});
+   if(t==='r'){
+    const hammer=joint('hammer',hold);
+    paint(hammer,m=>armsRight(m,t,c,white));
+    hammer.children[0].userData.flexible=true;
+   }
    if(t==='q'){
     paint(joint('crossbow',hold),m=>armsRight(m,t,c,white));
     paint(joint('dagger',hold),m=>dagger(m,c));joints.dagger.visible=false;
@@ -601,7 +613,7 @@ export function createFighter(type,color){
    paint(hold,m=>{
     hand(m,t,c,side,white);
     if('pk'.includes(t))shield(m,t,c,white);
-    if(t==='r')m.rod(c.hide,[0,-89,0],[0,89,0],13);
+    if(t==='r')m.rod(c.hide,[0,-89,0],[0,89,0],13,13,20);
    });
    if('pk'.includes(t))joints.shield=hold;
    if(t==='r'){
@@ -611,6 +623,10 @@ export function createFighter(type,color){
     makeHarness(hold,c);
     shieldReaction({type,joints,scale},[],1,0);
    }
+  }
+  if(t==='r'){
+   digits[hold.name]=createDigits(hold,c,side,joint,paint);
+   setFingers({digits},[1,1,1,1,1],hold.name);
   }
   const hip=joint(label+'Leg',root,side*(rider?105:t==='r'?82:61),y,z);
   const knee=joint(label+'Shin',hip,...rider?[side*133,-138,108]:[0,-215,15]);
@@ -640,5 +656,5 @@ export function createFighter(type,color){
    },.001);
   }
  }
- return {root,joints,type,color,scale,height:y*s+scale*.585,reach:Math.hypot(...reach[t])*s};
+ return {root,joints,digits,type,color,scale,height:y*s+scale*.585,reach:Math.hypot(...reach[t])*s};
 }

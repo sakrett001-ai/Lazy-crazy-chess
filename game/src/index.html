@@ -13,7 +13,13 @@
  <button id="sound" title="Переключить звук" aria-label="Звук" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 8q4 4 0 8M19 5q7 7 0 14"/></svg></button>
 </div>
 <div id="caption"></div>
-<div id="transport" hidden><div id="timeline"><i></i></div><button id="pause">Пауза</button><button id="slow">×1</button><button id="skip">Пропустить</button></div>
+<div id="telemetry" hidden>
+ <small id="meterTitle"></small><strong id="gripState"></strong>
+ <div id="gripData"></div><div id="forces"></div>
+</div>
+<div id="transport" hidden>
+<input type="range" aria-label="Перемотка поединка" id="seek" min="0" max="10000" step="1" value="0">
+<button id="macro" hidden>Кисть</button><button id="moment" hidden>Удар</button><button id="pause">Пауза</button><button id="slow">×1</button><button id="skip">Пропустить</button></div>
 <div id="inspector" hidden><button id="angleL" aria-label="Повернуть влево">‹</button><button id="zoom">Портрет</button><button id="hands">Кисти</button><button id="angleR" aria-label="Повернуть вправо">›</button></div>
 </div>
 <aside>
@@ -29,7 +35,14 @@
 <div class="row actions"><button id="undo">Отменить</button><button id="replay">Повтор боя</button></div>
 <button id="new" class="primary">Новая партия</button>
 </section>
-<section id="duels" hidden><div class="row"><h2>Схватки</h2><select id="range" aria-label="Дистанция"><option value="far">С разгона</option><option value="near">Вблизи</option><option value="close">В упор</option></select></div><div id="scenes"></div><p>Повторите бой, чтобы увидеть другой обмен ударами. Дистанция меняется у первых трёх сцен.</p><button class="primary back">К партии</button></section>
+<section id="duels" hidden>
+<div id="bench">
+ <small>ЛАДЬЯ × ЛАДЬЯ</small><h2>Испытание хвата</h2>
+ <p>Выберите силу ответного удара. Следите за молотом чёрных.</p>
+ <div id="blows"><button data-blow="light">Лёгкий</button><button data-blow="medium">Средний</button><button data-blow="heavy">Сильный</button></div>
+ <details><summary>Сила пяти пальцев</summary><div id="adjust"></div>
+ <button id="tighten">Усилить хват</button> <button id="normal">Сбросить</button></details>
+</div><div class="row"><h2>Схватки</h2><select id="range" aria-label="Дистанция"><option value="far">С разгона</option><option value="near">Вблизи</option><option value="close">В упор</option></select></div><div id="scenes"></div><p>Повторите бой, чтобы увидеть другой обмен ударами. Дистанция меняется у первых трёх сцен.</p><button class="primary back">К партии</button></section>
 <section id="cast" hidden>
 <div id="team" class="row"><button data-team="w" class="active">Белые</button><button data-team="b">Чёрные</button></div>
 <div id="roster"></div>
