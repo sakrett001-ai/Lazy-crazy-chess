@@ -1,3 +1,5 @@
+import {catchPlan} from './recovery.mjs';
+import {extrapolate} from './dynamic.mjs';
 import {planSteps,plantLegs} from './footwork.mjs';
 import {articulate,watch,prepareGaze} from './axial.mjs';
 import {balance} from './balance.mjs';
@@ -539,17 +541,20 @@ function mark(actor,victim,e){
  if(e.style==='ram'&&key(victim)==='n')return world(victim.root,V(0,.54,.25));
  return point(victim,e.kind);
 }
-function perform(f,path,beats,side,t,final,steps){
+function perform(f,path,beats,side,t,final,steps,probe=false){
  const k=key(f),S=scale(f),loss=side<0;
- const [x,z]=track(path,t);
+ const correction=steps?.corrections?.find(c=>t>=c.at&&t<c.until);
+ const [x,z]=correction?correction.root(t):track(path,t);
  const legClock=.145;
  const t0=t-final;
  const collapsed=loss?ease(t0,.10,.84):0;
  const end=collapsed*(pi/2+({b:.152,k:.144,q:.107,r:.064,p:.03}[k]||0));
- const [x0,z0]=track(path,t-.035),[x1,z1]=track(path,t+.035);
+ const pos=correction?.root??(s=>track(path,s));
+ const [x0,z0]=pos(t-.035),[x1,z1]=pos(t+.035);
  const speed=limit(hypot(x1-x0,z1-z0)/.082),gait=speed*(1-collapsed);
  const guard=1-ease(t0,.28,1.06);
  const step=steps?.(t);
+ const sink=correction?.apply(t,step,x,z)??0;
  const o={phase:step?.phase??t/(2*legClock),gait,run:t<beats[0].at,guard,load:0,hit:0,brace:0,swing:0,
    recoil:0,stun:0,duck:0,turn:0,open:0,collapse:collapsed,breath:sin(t*4.7+side),glance:.07*side*sin(3*t),
    tilt:.032+.042*sin(4*t),shot:false};
@@ -608,7 +613,7 @@ function perform(f,path,beats,side,t,final,steps){
  upper(f,o);
  const marks=step?.marks??stepTargets(path,t,side,S,legClock);
  for(let i=0;i<2;i++)for(let j=0;j<3;j++)marks[i][j]*=1-collapsed;
- const kneel=(o.dip||0)+.019*guard+.065*o.duck+.046*o.stun+.027*o.hit+.02*o.load;
+ const kneel=sink+(o.dip||0)+.019*guard+.065*o.duck+.046*o.stun+.027*o.hit+.02*o.load;
  if(loss&&collapsed>0&&k!=='n'){
   // Let the far knee buckle first. Offset heels as the back rests on
   // armour and the scabbard, so the boots descend with the shoulders.
@@ -629,7 +634,7 @@ function perform(f,path,beats,side,t,final,steps){
  f.root.position.set(x+side*.26*S*sin(end),0,z);
  if(k==='n')f.root.rotation.set(-.10*end,side*pi/2,-end*.94,'YXZ');
  else f.root.rotation.set(-end,side*pi/2,.075*collapsed,'YXZ');
- if(collapsed>0){
+ if(collapsed>0&&!probe){
   ground(f,beats,side,t,t0);
  }
 }
@@ -648,7 +653,7 @@ function ground(f,beats,side,t,t0){
   f.root.position.y=-low+.08*pulse(t0,.10,.31,.54)+.018*pulse(t0,.78,.88,1.08);
 }
 
-export function duelPlan(a,b,distance=3,variant=0,gripLevel='heavy',squeeze=1,strength){
+export function duelPlan(a,b,distance=3,variant=0,gripLevel='heavy',squeeze=1,strength,recover=true){
  if(!(a in size)||!(b in size))throw new RangeError('Unknown combatant');
  distance=limit(distance,1,7);
  const beats=script(a,b,variant,distance),events=[],arrows=[];
@@ -683,14 +688,57 @@ export function duelPlan(a,b,distance=3,variant=0,gripLevel='heavy',squeeze=1,st
  }
  events.sort((x,y)=>x.at-y.at);
  let boundA=null,boundB=null;
- function base(t,A,B){
+ function base(t,A,B,probe=false){
   weapons.grip(t,A,1,beats);weapons.grip(t,B,-1,beats);
-  perform(A,paths[0],beats,1,t,final,steps[0]);
-  perform(B,paths[1],beats,-1,t,final,steps[1]);
+  perform(A,paths[0],beats,1,t,final,steps[0],probe);
+  perform(B,paths[1],beats,-1,t,final,steps[1],probe);
   watch(A,B,t,final,paths);
  }
  const nominal=beats.map(e=>e.power);
+ const recoveries=[];
+ const canCatch=recover&&a==='r'&&b==='r'&&!!weapons.loss;
+ function planRecovery(A,B){
+  // Estimate impending loss from the undisplaced preview. Sample either
+  // side of contact before editing any swing. Release precedes the clinch.
+  for(let i=0;i<beats.length-1;i++){
+   const e=beats[i];
+   if(!((e.brawl||e.riposte)&&['ram','elbow'].includes(e.kind)))continue;
+   const j=e.side===1?1:0,f=j?B:A,walk=steps[j];
+   sample(e.at-.05,A,B,true);
+   const lo=balance(f).center;
+   sample(e.at+.05,A,B,true);
+   const vel=balance(f).center.sub(lo).multiplyScalar(10);
+   sample(e.at,A,B,true);
+   const {center,hull}=balance(f);
+   const estimate=extrapolate(center,vel,hull);
+   const planStep=reading=>catchPlan(walk,-e.side,e,beats[i+1],reading,t=>track(paths[j],t));
+   let response=planStep(estimate);
+   if(!response){
+    // At initial contact a feint can still look supported. Check once
+    // more when the load has arrived, before either new shoe can lift.
+    sample(e.at+.10,A,B,true);
+    const loaded=balance(f).center.sub(center).multiplyScalar(10);
+    sample(e.at+.05,A,B,true);
+    const after=balance(f);
+    response=planStep(extrapolate(after.center,loaded,after.hull));
+   }
+   if(response)recoveries.push(response);
+  }
+  for(let i=0;i<2;i++)steps[i].corrections=recoveries.filter(c=>c.side===(i?-1:1));
+  for(let i=events.length-1;i>=0;i--){
+   const e=events[i];
+   if(e.kind==='step'&&recoveries.some(c=>e.side===c.side&&e.at>c.at&&e.at<c.until))events.splice(i,1);
+  }
+  events.push(...recoveries.flatMap(c=>c.events));
+  events.sort((a,b)=>a.at-b.at);
+ }
  function resolve(A,B){
+  if(canCatch){
+   recoveries.length=0;
+   for(const walk of steps)walk.corrections=[];
+   for(let i=events.length-1;i>=0;i--)if(events[i].kind==='step')events.splice(i,1);
+   events.push(...steps.flatMap(s=>s.events));
+  }
   // Sample the stance upon landing, just before the contact solve. Reset the multipliers on rebinding
   // HD/SD so an edit or a repeated visit cannot accumulate attenuation.
   beats.forEach((e,i)=>{e.power=nominal[i];e.transmission=1;});
@@ -731,17 +779,18 @@ export function duelPlan(a,b,distance=3,variant=0,gripLevel='heavy',squeeze=1,st
    weapons.launchFrom(A,B,weapons.loss.side===1?B:A,events);
   }
   boundA=A;boundB=B;
+  if(canCatch)planRecovery(A,B);
  }
- function sample(t,A,B){
+ function sample(t,A,B,probe=false){
   t=limit(t,0,duration);
   if(A!==boundA||B!==boundB)resolve(A,B);
-  held(t,A,B);weapons.free(t,A,B);
+  held(t,A,B,probe);weapons.free(t,A,B);
   if(weapons.loss)clearGrip(weapons.loss.side===1?A:B,t-weapons.release,weapons.launch,weapons.loss.load);
   settleArms(A,t,1,beats,weapons.loss);
   settleArms(B,t,-1,beats,weapons.loss);
   if(a==='r')shieldReaction(A,beats,1,t);
   if(b==='r'){
-   if(t<=final+.1)shieldReaction(B,beats,-1,t);
+   if(probe||t<=final+.1)shieldReaction(B,beats,-1,t);
    else{
     // Re-ground after the last shield/arm constraints, with the loose hammer
     // independent of the fallen body. Re-establish its world transform.
@@ -751,8 +800,8 @@ export function duelPlan(a,b,distance=3,variant=0,gripLevel='heavy',squeeze=1,st
    }
   }
  }
- function held(t,A,B){
-  base(t,A,B);
+ function held(t,A,B,probe=false){
+  base(t,A,B,probe);
   // Solve against this instant's plate normal, including when rewinding.
   // The pass after IK also reattaches the straps to the posed forearm.
   shieldReaction(A,beats,1,t);
@@ -797,5 +846,5 @@ export function duelPlan(a,b,distance=3,variant=0,gripLevel='heavy',squeeze=1,st
   shieldReaction(A,beats,1,t);
   shieldReaction(B,beats,-1,t);
  }
- return {duration,events,arrows,sample,finish:clock,weapons};
+ return {duration,events,arrows,sample,finish:clock,weapons,recoveries};
 }

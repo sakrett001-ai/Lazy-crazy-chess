@@ -1,4 +1,5 @@
 import {balance} from './balance.mjs';
+import {inspectMotion} from './dynamic.mjs';
 import {paintSkeleton} from './skeleton-overlay.mjs';
 import {readRig} from './biomechanics.mjs';
 import {dressRook} from './rooks.mjs';
@@ -180,7 +181,7 @@ export function stage(element){
   for(const [o,old] of floor)o.material=usingHD?polished:old;
   (finish??=ink(renderer))(scene,camera);
  }
- let width,height,aspect,mode,plan,A,B,hero,brawl;
+ let width,height,aspect,mode,plan,A,B,hero,brawl,poseTime=0;
  function enter(m){
   mode=m;game.visible=m==='board';cast.visible=m==='cast';fight.visible=m==='fight';
   renderer.shadowMap.enabled=m!=='board';resize();
@@ -273,7 +274,8 @@ export function stage(element){
   A=actor(m.piece,m.color);B=actor(m.victim.type,m.victim.color);
   attach(A,fight);attach(B,fight);
   const d=coord(m.to).sub(coord(m.from));
-  plan=duelPlan(A.type,B.type,Math.max(Math.abs(d.x),Math.abs(d.z)),variant,setting?.level,1,setting?.strength);
+  plan=duelPlan(A.type,B.type,Math.max(Math.abs(d.x),Math.abs(d.z)),variant,setting?.level,1,setting?.strength,setting?.recover??true);
+  poseTime=0;
   plan.sample(0,A,B);brawl=closeCombat(plan,A,B);return plan;
  }
  function frame(t,macro=false,orbit=null,overhead=false){
@@ -290,6 +292,7 @@ export function stage(element){
    detach(f);attach(next,fight);
    if(A===f)A=next;else B=next;
   }
+  poseTime=t;
   plan.sample(t,A,B);
   for(const f of [A,B]){
    f.shade.position.set(f.root.position.x,.006,f.root.position.z);
@@ -363,11 +366,22 @@ export function stage(element){
  }
  function joints(canvas,side,overhead=false){
   const people=mode==='fight'?[A,B]:[hero];
+  const motion=overhead&&mode==='fight'?inspectMotion(plan,poseTime,A,B):null;
+  motion?.forEach((m,i)=>{
+   if(!m)return;
+   const step=plan.recoveries.find(r=>r.side===(i?-1:1)&&poseTime>=r.at&&poseTime<r.until);
+   m.recovery=step?.marker(poseTime,m.margin)??null;
+  });
   const readings=people.map(f=>readRig(f));
   const support=people.map(f=>f.type==='r'?balance(f):null);
-  paintSkeleton(canvas,people,camera,readings,side,support,overhead);
+  paintSkeleton(canvas,people,camera,readings,side,support,overhead,motion);
   const b=support[side],f=people[side];
-  return {side,color:f.color,readings:readings[side],overhead,
+  const m=motion?.[side],r=m?.recovery;
+  const rig={side,color:f.color,readings:readings[side],overhead,
+   motion:m?{point:m.point.toArray(),velocity:m.velocity.toArray(),margin:m.margin,speed:m.speed,
+    recovery:r?{...r,target:r.target.toArray()}:null}:null};
+  if(!b)return rig;
+  return {...rig,
    mass:b.mass,center:b.center.toArray(),margin:b.margin,plant:b.feet.map(x=>x.plant),
    activation:f.axial.activation,hull:b.hull.map(p=>p.toArray())};
  }

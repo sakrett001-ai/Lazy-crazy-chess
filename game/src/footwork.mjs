@@ -7,6 +7,17 @@ const smooth=x=>{x=clamp(x);return x*x*(3-2*x)};
 const ease=x=>{x=clamp(x);return x*x*x*(10+x*(6*x-15))};
 const {sin,cos,hypot,sqrt,PI}=Math;
 
+// Integrate a smooth speed ramp, cruise and its mirrored stop.
+// Long swings cross the middle at nearly constant speed, keeping the
+// original footprint, landing time and duration of double support.
+export function transferProgress(u,rapid){
+ const ramp=.15;
+ const coast=1-ramp;
+ const t=Math.min(u,1-u),x=t/ramp;
+ const distance=(t<ramp?t*x*x*(1-.5*x):t-.5*ramp)/coast;
+ return mix(ease(u),u>.5?1-distance:distance,rapid);
+}
+
 // Slow exchanges use a long double support. Compress a transfer only
 // around rapid travel. Force double support on the authored hit frames.
 export function planSteps(path,side,S,beats,track,final){
@@ -126,7 +137,7 @@ export function planSteps(path,side,S,beats,track,final){
     q=next;
     if(t>=next.b)p=next;
    }
-   const u=p===q?0:clamp((t-q.a)/(q.b-q.a)),k=mix(ease(u),smooth(u),q.rapid||0);
+   const u=p===q?0:clamp((t-q.a)/(q.b-q.a)),k=transferProgress(u,q.rapid||0);
    const arc=sin(PI*u)**2;
    swing.push(arc);
    toeOff.push((q.z-p.z>0?.22:.11)*sin(2*PI*u)*arc);
@@ -141,6 +152,8 @@ export function planSteps(path,side,S,beats,track,final){
   return {phase,marks,swing,toeOff,free};
  }
  sample.events=events;
+ sample.legs=legs;
+ sample.hipOffset=.082*S;
  return sample;
 }
 
@@ -163,7 +176,15 @@ function probe(b,off,roll,shoe,air){
  const bevel=extra>0,base=roll>=0?front:back;
  const height=h*c+base*s+Math.max(0,extra);
  const travel=base*(1-c)+h*s+(bevel?hypot(high,raise)-high*c-raise*s:0);
- const t=v(b.base.x+off[0],off[1]+mix(height,h,air),off[2]+travel*(1-air));
+ // A loaded foot rolls about the sole. Once unloaded its orientation
+ // can change about the ankle. Keep the low point above the tile without
+ // adding the entire toe-off displacement on top of the swing arc.
+ const release=smooth(off[1]/.032);
+ const nominal=h+off[1],minimum=height+.12*off[1];
+ // Smooth the clearance branch within 0.005 squares of the crossover.
+ const slack=Math.max(0,.005-Math.abs(nominal-minimum));
+ const lift=mix(height+off[1],Math.max(nominal,minimum)+slack*slack/.020,release);
+ const t=v(b.base.x+off[0],mix(lift,h+off[1],air),off[2]+travel*(1-release)*(1-air));
  const sole=(z,r=0)=>v(t.x,t.y+(r-h)*c-z*s,t.z+(r-h)*s+z*c);
  const toe=bevel?sole(tip,raise):sole(front);
  return {t,toe,heel:sole(back),pivot:v(t.x,off[1],off[2]+front)};

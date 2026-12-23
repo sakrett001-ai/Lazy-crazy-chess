@@ -2,6 +2,7 @@
 
 From game/ after npm ci and npm run build, install playwright and its Chromium.
 Use --hd for detailed suits. Optional --skeleton records the black rook analysis.
+--recovery slows both shield responses and shows the dynamic margin from above.
 --balance cuts between the overhead brace view, the side inspection and the clean finish.
 The output folder is a resumable cache for ONE edition, size and camera cut.
 
@@ -30,7 +31,7 @@ ROOT = Path(__file__).resolve().parents[1]
 FPS, RATE, DURATION = 30, 48000, 8.755
 
 
-def schedule():
+def schedule(recovery=False):
     # Same cut as Rooks-Brawl 0.6. A beat ends at the given simulation
     # time, and the speed applies only up to that boundary.
     spans = [
@@ -39,6 +40,14 @@ def schedule():
         (4.46, .34), (5.055, .93), (5.24, .52), (5.83, .80), (6.43, 1),
         (6.635, .49), (7.31, 1), (7.547, .415), (8.754, .98),
     ]
+    if recovery:
+        spans = [
+            (1.11, 1), (1.27, .60), (1.94, 1), (2.02, .4), (2.205, .32),
+            (2.79, .91), (2.955, .60), (3.51, .31), (3.64, .75),
+            (3.82, .41), (4.27, .94), (4.46, .37), (5.055, .95),
+            (5.24, .55), (5.83, .86), (6.28, 1), (6.505, .55),
+            (7.19, .245), (7.31, .69), (7.547, .42), (8.754, .98),
+        ]
     begin, ticks = 0, []
     for end, speed in spans:
         n = round(FPS * (end - begin) / speed)
@@ -105,7 +114,7 @@ def capture(args, frames):
             raise RuntimeError('The current scene does not match the recorded cut')
         if args.hd and (not info['render'].get('hd') or sorted(info['render'].get('skins', [])) != ['Ivory', 'Onyx']):
             raise RuntimeError('The high-detail suits were not attached to both rooks')
-        if args.balance:
+        if args.balance or args.recovery:
             page.evaluate("document.getElementById('stanceLab').click()")
             assert page.evaluate("chessView().rig.overhead")
         if args.skeleton:
@@ -119,13 +128,14 @@ def capture(args, frames):
             if index and TICKS[frame] == TICKS[frames[index - 1]]:
                 data = (args.work / f'{frames[index - 1]:04d}.png').read_bytes()
             else:
-                state = page.evaluate("""([tick,edit]) => {
+                state = page.evaluate("""([tick,edit,study]) => {
                     const seconds=tick*8.755/10000;
-                    if(edit){
+                    if(edit||study){
                       const hit=id=>document.getElementById(id).click();
-                      const top=seconds<1.44||(seconds>=4.72&&seconds<6.22);
-                      const black=seconds>=1.44;
-                      const rig=seconds<6.22;
+                      const top=study?((seconds>=2.79&&seconds<3.64)||(seconds>=6.28&&seconds<7.31)):
+                        seconds<1.44||(seconds>=4.72&&seconds<6.22);
+                      const black=seconds>=(study?6.28:1.44);
+                      const rig=study?top:seconds<6.22;
                       if(!!chessView().rig!==rig)hit('skeleton');
                       if(rig){
                        if(chessView().rig.overhead!==top)hit('footCam');
@@ -137,7 +147,7 @@ def capture(args, frames):
                     seek.dispatchEvent(new Event('input'));
                     const view = chessView();
                     return [view.time,view.paused,view.render.hd,view.render.skins];
-                }""", [TICKS[frame],args.balance])
+                }""", [TICKS[frame],args.balance,args.recovery])
                 if (abs(state[0] - TICKS[frame]*DURATION/10000) > 1e-6 or not state[1]
                         or (args.hd and (not state[2] or sorted(state[3]) != ['Ivory', 'Onyx']))):
                     raise RuntimeError(f'Incorrect seek or missing geometry at frame {frame}: {state}')
@@ -159,9 +169,18 @@ def soundtrack(args):
         import {duelPlan} from './src/action.mjs';
         import {createFighter} from './src/cast.mjs';
         const p=duelPlan('r','r',5,1,'heavy',1,[1,1,1,1,1]);
-        p.sample(0,createFighter('r','w'),createFighter('r','b'));
+        import {gunzipSync} from 'node:zlib';
+        import {readFileSync} from 'node:fs';
+        import {dressRook,unpackRooks} from './src/rooks.mjs';
+        const pair=['w','b'].map(c=>createFighter('r',c));
+        if(process.argv[1]==='hd'){
+          const raw=gunzipSync(readFileSync('assets/rooks.bin.gz'));
+          const data=unpackRooks(raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.byteLength));
+          for(const f of pair)dressRook(f,data[f.color]);
+        }
+        p.sample(0,...pair);
         console.log(JSON.stringify(p.events));
-    """], cwd=ROOT)
+    """, "hd" if args.hd else "sd"], cwd=ROOT)
     times = [t * DURATION / 10000 for t in TICKS]
     cues = [[0, 'start', .6, 0]]
     for event in json.loads(plan):
@@ -242,13 +261,19 @@ def main():
     cut = p.add_mutually_exclusive_group()
     cut.add_argument('--skeleton', action='store_true')
     cut.add_argument('--balance', action='store_true')
+    cut.add_argument('--recovery', action='store_true')
     p.add_argument('--gpu', action='store_true', help='Use default hardware acceleration instead of SwiftShader')
     p.add_argument('--jobs', type=int, default=1, choices=range(1, 5))
     p.add_argument('--crf', type=int, default=16, choices=range(12, 25), help='H.264 quality, lower is sharper')
-    p.add_argument('--frames', default=f'0:{len(TICKS)}')
+    p.add_argument('--frames')
     p.add_argument('--output', type=Path)
     p.add_argument('--encode-only', action='store_true')
     args = p.parse_args()
+    if args.recovery:
+        TICKS[:] = schedule(True)
+    if args.frames is None:
+        args.frames = f'0:{len(TICKS)}'
+
     if not args.html:
         args.html = ROOT / ('Living-Chess-HD.html' if args.hd else 'Living-Chess.html')
     if args.encode_only and not args.output:
@@ -262,7 +287,7 @@ def main():
     args.work.mkdir(exist_ok=True, parents=True)
     manifest = args.work / 'take.json'
     record = {'html_sha256': sha256(args.html.read_bytes()).hexdigest(), 'width': args.width,
-              'hd': args.hd, 'skeleton': args.skeleton, 'balance': args.balance, 'gpu': args.gpu, 'fps': FPS, 'ticks': TICKS, 'duration': DURATION}
+              'hd': args.hd, 'skeleton': args.skeleton, 'balance': args.balance, 'recovery': args.recovery, 'gpu': args.gpu, 'fps': FPS, 'ticks': TICKS, 'duration': DURATION}
     if manifest.exists():
         if json.loads(manifest.read_text()) != record:
             p.error('Changed build or options. Use a new --work directory.')
