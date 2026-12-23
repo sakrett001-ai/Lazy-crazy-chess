@@ -45,9 +45,9 @@ async function measure(dir){
     const q=hand.getWorldQuaternion(new Quaternion()).normalize();
     if(previous.has(hand))step[f.color]=Math.max(step[f.color],q.angleTo(previous.get(hand))*180/Math.PI);
     previous.set(hand,q);
-    // Same phase clock as stepTargets. The white winner stays upright.
+    // Older releases used fixed 145 ms intervals. Now read actual contacts.
     if(f===pair[1]&&t>plan.finish+.1)fall=Math.max(fall,sample.ankle);
-    else if(side===sides[Math.floor(t/.145)%2])plant=Math.max(plant,sample.ankle);
+    else if(f.support?.[sides.indexOf(side)]?.plant??(side===sides[Math.floor(t/.145)%2]))plant=Math.max(plant,sample.ankle);
     else swing=Math.max(swing,sample.ankle);
    }
   }

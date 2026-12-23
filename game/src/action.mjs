@@ -1,3 +1,6 @@
+import {planSteps,plantLegs} from './footwork.mjs';
+import {articulate,watch,prepareGaze} from './axial.mjs';
+import {balance} from './balance.mjs';
 import {settleArms,minSpan} from './biomechanics.mjs';
 import {settleAnkles} from './ankle.mjs';
 import {METRES} from './flight.mjs';
@@ -41,6 +44,7 @@ function bind(f){
 }
 export function stride(f,action='walk'){
  const k=typeof f==='string'?f:key(f);
+ if(k==='r')return size.r*(action==='run'?1.012:.754);
  return k==='n'?(action==='run'?.894:.736):(action==='run'?.938:.655)*(size[k]||1);
 }
 
@@ -56,9 +60,17 @@ function feet(f,phase,action,amp,crouch,marks,direction=0,collapse=0){
   // On a trot the near foreleg and far hind leg share a support phase.
   const beat=i<2?i:3-i,side=i%2?-1:1;
   const u=((phase+.5*beat+.25)%1+1)%1;
-  const flight=u<.5?0:sin(tau*(u-.5))**2;
+  const arc=u<.5?0:sin(tau*(u-.5))**2;
+  // Quicker lift on the longer rook stride supplies toe clearance early,
+  // while the height and its first derivative still vanish at heel strike.
+  const flight=key(f)==='r'?1-(1-arc)**3:arc;
   const along=step*(.25-u+ease(u,.5,1));
   const off=marks?.[beat]||[sin(direction)*along*amp,(run?.109:.073)*flight*amp*S,cos(direction)*along*amp];
+  if(key(f)==='r'){
+   b.leg.position.x=b.x;b.leg.position.z=b.base.z;
+   // Give ordinary strides separate tracks. Do not widen a lateral crossing.
+   off[0]+=side*.035*S*amp*cos(direction)**2;
+  }
   const t=V(b.base.x+off[0],b.base.y+off[1],b.base.z+off[2]);
   const max=b.a+b.b-.0001;
   const reach= Math.max(.01,max*max-(t.x-b.x)**2-(t.z-b.leg.position.z)**2);
@@ -87,7 +99,7 @@ function upper(f,o){
    gait=0,run=false,guard=0,open=0,turn=0,phase=0,attack=combat[k],shot=false,breath=0,glance=0,tilt=0}=o;
  const horse=k==='n',heavy=k==='r'||k==='k',cross=k==='q'&&((!guard&&!collapse)||shot);
  // Reset the HD attacker's small upper-body reach adjustment on every pose.
- if(f.hd){j.torso.position.x=0;j.torso.position.z=0;}
+ if(k==='r'){j.torso.position.x=0;j.torso.position.z=0;}
  const ram=attack==='ram',cut=k==='r'||['hammer','sword','cut'].includes(attack);
  const moving=sin(phase*tau)*gait,sw=moving*(run?.34:.21),live=1-collapse;
  const pitch=((o.exert||0)+.038+breath*.012+(run?.20:.04)*gait+.105*guard+.20*hit-.49*recoil+.43*duck+.16*stun+.1*load)*live;
@@ -162,6 +174,10 @@ export function pose(f,action='idle',phase=0,amount=1,direction=0){
    recoil:a==='hit'?weight*sin(pi*limit(phase)):0,collapse:fall,breath:sin(phase*tau)*weight,
    shot:key(f)==='q',tilt:moving?0:.03*sin(phase*tau)*weight});
  feet(f,phase,a,moving?weight:0,.035*guard+.033*hit,null,direction,fall);
+ if(key(f)==='r'){
+  f.support=null;
+  articulate(f,{phase,gait:moving?weight:0,run:a==='run',guard,load,hit,collapse:fall},phase,[],1);
+ }
  settleArms(f);
  shieldReaction(f,[],1,0);
  return f;
@@ -274,12 +290,18 @@ function placement(side,k,a,b,beats,distance,variant){
  const path=[{x:side===1?-first:Math.max(.69,start.x+.10),z:side*.07,t:0}];
  for(let i=0;i<raw.length;i++){
   const p=raw[i],e=beats[i],prior=raw[i-1];
-  if(insideSteps(path,side,e))continue;
+  if(insideSteps(path,side,e)){
+   if(e.riposte&&side===-1)path.at(-1).x=.16;
+   continue;
+  }
   if(prior){
    const own=e.side===side;
    const space=side===1?-.73:.73;
    const x=mix(prior.x,p.x,.44)*.47+space*.53+(own?-.084:-.055)*side;
-   path.push({x,z:mix(prior.z,p.z,.32),t:mix(prior.t,p.t,.44)});
+   // Preserve the 100 ms shield contact, then distribute the defender's
+   // long retreat over the recovery instead of sprinting through two keys.
+   const retreat=beats[i-1].riposte&&side===-1;
+   path.push({x:retreat?.58:x,z:mix(prior.z,p.z,.32),t:retreat?prior.t+.53:mix(prior.t,p.t,.44)});
   }
   path.push({...p,t:p.t-.018});
   path.push({...p,t:p.t+.089});
@@ -517,7 +539,7 @@ function mark(actor,victim,e){
  if(e.style==='ram'&&key(victim)==='n')return world(victim.root,V(0,.54,.25));
  return point(victim,e.kind);
 }
-function perform(f,path,beats,side,t,final){
+function perform(f,path,beats,side,t,final,steps){
  const k=key(f),S=scale(f),loss=side<0;
  const [x,z]=track(path,t);
  const legClock=.145;
@@ -527,7 +549,8 @@ function perform(f,path,beats,side,t,final){
  const [x0,z0]=track(path,t-.035),[x1,z1]=track(path,t+.035);
  const speed=limit(hypot(x1-x0,z1-z0)/.082),gait=speed*(1-collapsed);
  const guard=1-ease(t0,.28,1.06);
- const o={phase:t/(2*legClock),gait,run:t<beats[0].at,guard,load:0,hit:0,brace:0,swing:0,
+ const step=steps?.(t);
+ const o={phase:step?.phase??t/(2*legClock),gait,run:t<beats[0].at,guard,load:0,hit:0,brace:0,swing:0,
    recoil:0,stun:0,duck:0,turn:0,open:0,collapse:collapsed,breath:sin(t*4.7+side),glance:.07*side*sin(3*t),
    tilt:.032+.042*sin(4*t),shot:false};
  for(const beat of beats){
@@ -546,7 +569,7 @@ function perform(f,path,beats,side,t,final){
    }else{
     o.open+=driving?0:effort;
     o.turn+=(driving?.24:.40)*effort;
-    o.recoil+=(driving?.22:.61)*shock;
+    o.recoil+=(driving?.22:.61)*shock*(beat.transmission??1);
     o.stun+=.49*shock;
     o.tilt-=(driving?.08:.132)*shock;
     o.exert=(o.exert||0)+(driving?.18:-.09)*effort;
@@ -574,7 +597,7 @@ function perform(f,path,beats,side,t,final){
    if(armed(k)&&!slip&&!defended)o.open+=ease(d,-.27,-.045)*(1-ease(d,.14,.54));
    o.brace+=pulse(d,-.31,-.038,.29)*(defended?1:kind==='feint'?.76:0);
    o.duck+=pulse(d,-.27,.02,.32)*(slip?1:0);
-   o.recoil+=pulse(d,.015,.19,.58)*(defended?.34:slip?0:1);
+   o.recoil+=pulse(d,.015,.19,.58)*(defended?.34:slip?0:1)*(beat.transmission??1);
    o.stun+=pulse(d,.08,.29,.68)*(kind==='ram'||kind==='body'?1:0);
    o.turn-=.32*pulse(d,-.18,.09,.34)*(slip?1:.4);
    o.tilt+=pulse(d,-.07,.16,.45)*(slip?.11:defended?-.052:-.15);
@@ -583,7 +606,7 @@ function perform(f,path,beats,side,t,final){
  if(k==='q')o.shot=beats.some(e=>e.style==='bolt'&&e.side===side&&t>=e.at-.64&&t<e.at+.37);
  if(k==='b'&&!loss&&t0>.24)o.turn+=.12*ease(t0,.24,.82);
  upper(f,o);
- const marks=stepTargets(path,t,side,S,legClock);
+ const marks=step?.marks??stepTargets(path,t,side,S,legClock);
  for(let i=0;i<2;i++)for(let j=0;j<3;j++)marks[i][j]*=1-collapsed;
  const kneel=(o.dip||0)+.019*guard+.065*o.duck+.046*o.stun+.027*o.hit+.02*o.load;
  if(loss&&collapsed>0&&k!=='n'){
@@ -597,7 +620,10 @@ function perform(f,path,beats,side,t,final){
    marks[i][2]-=heel*S*collapsed;
   }
  }
- feet(f,o.phase,'run',gait,kneel*(1-collapsed),marks,0,collapsed);
+ if(step){
+  plantLegs(f,bind(f),step,kneel*(1-collapsed),collapsed);
+  articulate(f,o,t,beats,side);
+ }else feet(f,o.phase,'run',gait,kneel*(1-collapsed),marks,0,collapsed);
  // During a knockdown pivot around the pelvis, not about the toes. The
  // base translates as the hips drop, with a small bounce after first contact.
  f.root.position.set(x+side*.26*S*sin(end),0,z);
@@ -649,7 +675,9 @@ export function duelPlan(a,b,distance=3,variant=0,gripLevel='heavy',squeeze=1,st
  const final=clock,duration=clock+1.35;
  const fall={at:clock+.79,kind:'fall',side:1,x:1,y:.025,z:0,power:.59};
  events.push(fall);
- for(let at=.17;at<beats[0].at-.185;at+=.22){
+ const steps=[a,b].map((type,i)=>type==='r'?planSteps(paths[i],i?-1:1,size.r,beats,track,final):null);
+ for(const walk of steps)if(walk?.events)events.push(...walk.events);
+ if(!steps[0])for(let at=.17;at<beats[0].at-.185;at+=.22){
   const [x,z]=track(paths[0],at);
   events.push({at,x,y:.02,z,side:1,power:.17,kind:'step'});
  }
@@ -657,12 +685,33 @@ export function duelPlan(a,b,distance=3,variant=0,gripLevel='heavy',squeeze=1,st
  let boundA=null,boundB=null;
  function base(t,A,B){
   weapons.grip(t,A,1,beats);weapons.grip(t,B,-1,beats);
-  perform(A,paths[0],beats,1,t,final);
-  perform(B,paths[1],beats,-1,t,final);
+  perform(A,paths[0],beats,1,t,final,steps[0]);
+  perform(B,paths[1],beats,-1,t,final,steps[1]);
+  watch(A,B,t,final,paths);
  }
+ const nominal=beats.map(e=>e.power);
  function resolve(A,B){
+  // Sample the stance upon landing, just before the contact solve. Reset the multipliers on rebinding
+  // HD/SD so an edit or a repeated visit cannot accumulate attenuation.
+  beats.forEach((e,i)=>{e.power=nominal[i];e.transmission=1;});
+  if(a==='r'||b==='r')prepareGaze(paths,final,A,B,time=>{
+   perform(A,paths[0],beats,1,time,final,steps[0]);
+   perform(B,paths[1],beats,-1,time,final,steps[1]);
+  });
   for(const e of beats){
    const actor=e.side===1?A:B,victim=e.side===1?B:A;
+   if(actor.type==='r'&&!['feint','dodge'].includes(e.kind)){
+    const before=e.at;
+    base(before,A,B);
+    shieldReaction(actor,beats,e.side,before);
+    const armed=!(weapons.loss?.side===e.side&&before>=weapons.release);
+    const support=balance(actor,{armed});
+    e.braceMargin=support.margin;
+    // This scales secondary recoil, sound and the reaction on the straps.
+    // Do not feed a static polygon into the grip integrator as an impulse.
+    e.transmission=.62+.38*support.power;
+    e.power*=e.transmission;
+   }
    base(e.at,A,B);
    const p=e.kind==='drive'?pressPoint(A,B):e.kind==='elbow'?elbowMark(A,e):mark(actor,victim,e);
    if(e.kind==='feint'||e.kind==='dodge'){p.y+=.19;p.z=0;}

@@ -1,0 +1,187 @@
+{
+  "move": "a4xf4",
+  "variant": 1,
+  "detail": "HD",
+  "hz": 120,
+  "until": "finish strike",
+  "note": "Ankle centre distances. Horizontal travel per complete swing, not step length between consecutive footfalls. Foot counts are contact corners. Margins are static.",
+  "responsePeak_deg": {
+    "activation10": 3.475,
+    "activation90": 1.702
+  },
+  "baseline": {
+    "version": "0.8.0",
+    "openingWidth_cm": 38.932,
+    "openingStagger_cm": 21.951,
+    "framesPerActor": 889,
+    "minimumWidth_cm": 28.565,
+    "approachSwings": 8,
+    "approachFootTravel_cm": [
+      7.451,
+      28.135,
+      54.047,
+      71.005,
+      71.531,
+      55.411,
+      29.691,
+      8.29
+    ],
+    "meanSwingDisplacement_cm": 40.695,
+    "hipExcursion_cm": 0,
+    "peakStanceShin_deg": 52.955,
+    "peakAnkleSpeed_m_s": 15.478,
+    "peakAt": [
+      "b",
+      "right",
+      6.75
+    ]
+  },
+  "current": {
+    "version": "0.9.0",
+    "openingWidth_cm": 54.346,
+    "openingStagger_cm": 42.595,
+    "framesPerActor": 889,
+    "minimumWidth_cm": 38.23,
+    "approachSwings": 4,
+    "approachFootTravel_cm": [
+      74.299,
+      84.582,
+      92.6,
+      82.333
+    ],
+    "meanSwingDisplacement_cm": 83.454,
+    "hipExcursion_cm": 14.96,
+    "peakStanceShin_deg": 37.665,
+    "peakAnkleSpeed_m_s": 11.101,
+    "peakAt": [
+      "w",
+      "right",
+      0.642
+    ],
+    "doubleSupport_pct": 41.564,
+    "gazeMean_deg": 2.125,
+    "gazePeak_deg": 11.49,
+    "impacts": [
+      {
+        "at_s": 1.175,
+        "kind": "shield",
+        "attacker": "w",
+        "mass_kg": 119,
+        "feet": [
+          4,
+          4
+        ],
+        "width_cm": 54.346,
+        "stagger_cm": 42.591,
+        "staticMargin_cm": 13.233,
+        "beforeArmIK_cm": 13.829,
+        "transmission": 1
+      },
+      {
+        "at_s": 2.005,
+        "kind": "shield",
+        "attacker": "b",
+        "mass_kg": 130.7,
+        "feet": [
+          4,
+          4
+        ],
+        "width_cm": 55.99,
+        "stagger_cm": 63.225,
+        "staticMargin_cm": 15.616,
+        "beforeArmIK_cm": 15.776,
+        "transmission": 1
+      },
+      {
+        "at_s": 2.955,
+        "kind": "ram",
+        "attacker": "b",
+        "mass_kg": 128,
+        "feet": [
+          4,
+          4
+        ],
+        "width_cm": 57.578,
+        "stagger_cm": 57.932,
+        "staticMargin_cm": 9.046,
+        "beforeArmIK_cm": 7.116,
+        "transmission": 1
+      },
+      {
+        "at_s": 3.715,
+        "kind": "elbow",
+        "attacker": "b",
+        "mass_kg": 128,
+        "feet": [
+          4,
+          4
+        ],
+        "width_cm": 54.346,
+        "stagger_cm": 42.536,
+        "staticMargin_cm": 2.96,
+        "beforeArmIK_cm": 4.483,
+        "transmission": 1
+      },
+      {
+        "at_s": 4.345,
+        "kind": "elbow",
+        "attacker": "b",
+        "mass_kg": 128,
+        "feet": [
+          4,
+          4
+        ],
+        "width_cm": 54.346,
+        "stagger_cm": 42.595,
+        "staticMargin_cm": 4.306,
+        "beforeArmIK_cm": 6.671,
+        "transmission": 1
+      },
+      {
+        "at_s": 5.125,
+        "kind": "drive",
+        "attacker": "b",
+        "mass_kg": 128,
+        "feet": [
+          4,
+          2
+        ],
+        "width_cm": 54.346,
+        "stagger_cm": 40.274,
+        "staticMargin_cm": 8.283,
+        "beforeArmIK_cm": 9.092,
+        "transmission": 1
+      },
+      {
+        "at_s": 6.505,
+        "kind": "ram",
+        "attacker": "w",
+        "mass_kg": 119,
+        "feet": [
+          4,
+          4
+        ],
+        "width_cm": 54.346,
+        "stagger_cm": 42.595,
+        "staticMargin_cm": 12.623,
+        "beforeArmIK_cm": 10.545,
+        "transmission": 1
+      },
+      {
+        "at_s": 7.405,
+        "kind": "finish",
+        "attacker": "w",
+        "mass_kg": 119,
+        "feet": [
+          4,
+          4
+        ],
+        "width_cm": 54.346,
+        "stagger_cm": 42.595,
+        "staticMargin_cm": 13.795,
+        "beforeArmIK_cm": 13.683,
+        "transmission": 1
+      }
+    ]
+  }
+}

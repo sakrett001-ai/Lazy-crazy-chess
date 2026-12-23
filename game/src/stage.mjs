@@ -1,3 +1,4 @@
+import {balance} from './balance.mjs';
 import {paintSkeleton} from './skeleton-overlay.mjs';
 import {readRig} from './biomechanics.mjs';
 import {dressRook} from './rooks.mjs';
@@ -73,9 +74,10 @@ function closeCombat(plan,A,B){
    const at=e.at+age;
    plan.sample(at,A,B);
    for(const [f,side] of [[A,1],[B,-1]]){
-    const l=f.joints.leftFoot.getWorldPosition(V()),r=f.joints.rightFoot.getWorldPosition(V());
-    const p=l.y<r.y?l:r;
-    dust.push({at,x:p.x-.055*side,z:p.z,side});
+    const foot=balance(f).feet.filter(x=>x.plant).sort((a,b)=>b.load-a.load)[0];
+    if(!foot)continue;
+    const p=foot.points.reduce((q,v)=>q.add(v),V()).multiplyScalar(1/foot.points.length);
+    dust.push({at,x:p.x,z:p.z,side});
    }
   }
  }
@@ -274,7 +276,7 @@ export function stage(element){
   plan=duelPlan(A.type,B.type,Math.max(Math.abs(d.x),Math.abs(d.z)),variant,setting?.level,1,setting?.strength);
   plan.sample(0,A,B);brawl=closeCombat(plan,A,B);return plan;
  }
- function frame(t,macro=false,orbit=null){
+ function frame(t,macro=false,orbit=null,overhead=false){
   function orbitAround(aim){
    if(!orbit||!(orbit.yaw||orbit.zoom))return;
    const delta=camera.position.clone().sub(aim);
@@ -312,6 +314,14 @@ export function stage(element){
   const fade=smooth(bound((df+.47)/.47))*(1-smooth(bound((df-.08)/.52)));
   const left=A.root.position,right=B.root.position;
   const center=.5*(left.x+right.x),span=Math.abs(left.x-right.x);
+  if(overhead){
+   // Fixed azimuth across the exchange, to see both footprints during the clinch.
+   const distance=Math.max(3.52,(span+1.58)*1.97/aspect);
+   const aim=V(center+.055,.46,.5*(left.z+right.z));
+   const arc=-.26, pitch=.89, flat=distance*Math.cos(pitch);
+   camera.position.copy(aim).add(V(flat*Math.sin(arc),distance*Math.sin(pitch),flat*Math.cos(arc)));
+   camera.lookAt(aim);orbitAround(aim);cinematic();return;
+  }
   const s=Math.max(1.6,span+1.67+bound(df*2)*.81);
   let distance=air*1.12+Math.max(s*(aspect<.78?1.64:1.86)/aspect,3.28+(A.type==='n'||B.type==='n'?.45:0)+.34*Math.cos(t*1.6)-.29*fade);
   let arc=.21*Math.sin(4.7*progress-.77)-air*.44;
@@ -351,11 +361,15 @@ export function stage(element){
   camera.position.x+=.026*bump*Math.sin(123*t);camera.position.y+=.021*bump*Math.sin(101*t);
   orbitAround(focus);cinematic();
  }
- function joints(canvas,side){
+ function joints(canvas,side,overhead=false){
   const people=mode==='fight'?[A,B]:[hero];
   const readings=people.map(f=>readRig(f));
-  paintSkeleton(canvas,people,camera,readings,side);
-  return {side,color:people[side].color,readings:readings[side]};
+  const support=people.map(f=>f.type==='r'?balance(f):null);
+  paintSkeleton(canvas,people,camera,readings,side,support,overhead);
+  const b=support[side],f=people[side];
+  return {side,color:f.color,readings:readings[side],overhead,
+   mass:b.mass,center:b.center.toArray(),margin:b.margin,plant:b.feet.map(x=>x.plant),
+   activation:f.axial.activation,hull:b.hull.map(p=>p.toArray())};
  }
  return {board,start,frame,inspect,joints,
    models(data){suits=data},detail(value){detailed=value},

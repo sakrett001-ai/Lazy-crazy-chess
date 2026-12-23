@@ -16,7 +16,7 @@ const tilt=(shin,boot)=>{
  return deg*Math.atan2(v.z,v.y);
 };
 
-test('The sole stays flat on its fixed anchor, rolling only during swing or collapse',t=>{
+test('A planted boot can lift its heel without sliding or penetrating the board',t=>{
  const a=createFighter('r','w'),b=createFighter('r','b');
  const p=duelPlan('r','r',5,1);
  const anchor=new Map();
@@ -26,26 +26,32 @@ test('The sole stays flat on its fixed anchor, rolling only during swing or coll
   p.sample(time,a,b);
   for(const f of [a,b])for(const [i,name] of sides.entries()){
    const shin=f.joints[name+'Shin'],foot=f.joints[name+'Foot'];
-   const pitch=tilt(shin,foot),plant=Math.floor(time/.145);
+   const pitch=tilt(shin,foot),support=f.support[i];
    if(f===b&&time>p.finish+.1){
     fallMax=Math.max(fallMax,pitch);continue;
    }
    const up=v().set(0,1,0).applyQuaternion(orient(foot));
-   const ankle=pos(foot);
-   if(plant%2===i){
-    if(anchor.get(foot)?.step!==plant)anchor.set(foot,{step:plant,ankle});
-    slip=Math.max(slip,ankle.distanceTo(anchor.get(foot).ankle));
-    assert.ok(up.y>1-1e-8);
-    assert.ok(Math.abs(ankle.y-.05*f.scale)<1e-7);
+   if(support.plant){
+    const pivot=f.root.localToWorld(support.pivot.clone());
+    if(!anchor.has(foot))anchor.set(foot,pivot);
+    slip=Math.max(slip,pivot.distanceTo(anchor.get(foot)));
+    // Reconstruct the probes in the actual boot frame so a floating or
+    // disconnected rig cannot pass by reporting a stable target alone.
+    const heel=foot.localToWorld(v().set(0,-.05,-.047).multiplyScalar(f.scale));
+    const toe=foot.localToWorld(v().set(0,-.05,.107).multiplyScalar(f.scale));
+    assert.ok(Math.min(heel.y,toe.y)>-1e-7);
+    assert.ok(pos(foot).distanceTo(f.root.localToWorld(support.t.clone()))<1e-6);
+    if(up.y<.9999)rolled++;
     plantMax=Math.max(plantMax,pitch);flat++;
    }else{
+    anchor.delete(foot);
     if(up.y<.9999)rolled++;
     airMax=Math.max(airMax,pitch);
    }
   }
  }
  t.diagnostic('5 cells at 120 Hz, planted / swing / collapse peaks (degrees): '+
-   [plantMax,airMax,fallMax].map(x=>x.toFixed(2)).join(' / ')+', ankle drift '+(1700*slip).toFixed(5)+' mm');
+   [plantMax,airMax,fallMax].map(x=>x.toFixed(2)).join(' / ')+', anchor drift '+(1700*slip).toFixed(5)+' mm');
  assert.ok(flat>1800&&rolled>400);
  assert.ok(slip<1e-7&&fallMax<30&&airMax<56);
 });

@@ -31,6 +31,28 @@ def review(page):
 
     start = state()
     tap('[data-tab=duels]')
+    tap('#stanceLab')
+    page.wait_for_function("document.body.dataset.detail === 'ready'")
+    base = skeleton('w')
+    assert base['time'] == 0 and base['paused'] and base['rig']['overhead']
+    assert base['rig']['plant'] == [True, True] and base['rig']['margin'] > 0
+    assert len(base['rig']['hull']) >= 4 and abs(base['rig']['mass'] - 119) < 1e-5
+    hit_targets(page, ['#rigSide', '#footCam', '#skeleton', '#detail', '#nextTick', '#prevTick', '#sound'])
+    tap('#rigSide')
+    black = skeleton('b')['rig']
+    assert black['mass'] > 130 and black['overhead']
+    tap('#moment')
+    ram = skeleton('b')
+    assert abs(black['mass'] - ram['rig']['mass'] - 2.7) < 1e-5
+    assert 0 < ram['rig']['activation'] <= 1
+    tap('#footCam')
+    low = skeleton('b')
+    assert not low['rig']['overhead'] and low['time'] == ram['time']
+    assert low['rig']['hull'] == ram['rig']['hull']
+    tap('#skip')
+    assert state()['fen'] == start['fen']
+    tap('[data-tab=duels]')
+    print('PASS overhead stance, mobile buttons, mass on release, camera switch, position unchanged')
     tap('#jointLab')
     page.wait_for_function("document.body.dataset.detail === 'ready'")
     first = skeleton('b')
