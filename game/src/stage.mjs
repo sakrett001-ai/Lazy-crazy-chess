@@ -1,3 +1,5 @@
+import {paintSkeleton} from './skeleton-overlay.mjs';
+import {readRig} from './biomechanics.mjs';
 import {dressRook} from './rooks.mjs';
 import {arenaMaterial} from './cel.mjs';
 import {heading} from './travel.mjs';
@@ -349,7 +351,13 @@ export function stage(element){
   camera.position.x+=.026*bump*Math.sin(123*t);camera.position.y+=.021*bump*Math.sin(101*t);
   orbitAround(focus);cinematic();
  }
- return {board,start,frame,inspect,
+ function joints(canvas,side){
+  const people=mode==='fight'?[A,B]:[hero];
+  const readings=people.map(f=>readRig(f));
+  paintSkeleton(canvas,people,camera,readings,side);
+  return {side,color:people[side].color,readings:readings[side]};
+ }
+ return {board,start,frame,inspect,joints,
    models(data){suits=data},detail(value){detailed=value},
    stats:()=>({...renderer.info.render,hd:mode!=='board'&&usingHD,
     skins:mode==='fight'?[A,B].filter(f=>f.hd).map(f=>f.hd.name):mode==='cast'&&hero?.hd?[hero.hd.name]:[]})};

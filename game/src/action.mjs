@@ -1,3 +1,5 @@
+import {settleArms,minSpan} from './biomechanics.mjs';
+import {settleAnkles} from './ankle.mjs';
 import {METRES} from './flight.mjs';
 import {counter,drive,insideSteps} from "./brawl.mjs";
 import {hammerLoad,hammerSequence,resetHammer,hammerExtent} from './weapon.mjs';
@@ -43,7 +45,7 @@ export function stride(f,action='walk'){
 }
 
 // Two-link solve with a forward knee. The supporting sole is level throughout its plant.
-function feet(f,phase,action,amp,crouch,marks,direction=0){
+function feet(f,phase,action,amp,crouch,marks,direction=0,collapse=0){
  const j=f.joints,S=scale(f),{rest,feet}=bind(f),run=action==='run';
  const horse=key(f)==='n';
  const step=stride(f,action);
@@ -76,6 +78,7 @@ function feet(f,phase,action,amp,crouch,marks,direction=0){
   b.knee.quaternion.copy(b.leg.quaternion).invert().multiply(q);
   b.foot.quaternion.copy(q).invert();
  }
+ if(key(f)==='r')settleAnkles(f,target,collapse);
 }
 
 // Absolute joint targets make both scrubbing and repeated previews deterministic.
@@ -85,7 +88,7 @@ function upper(f,o){
  const horse=k==='n',heavy=k==='r'||k==='k',cross=k==='q'&&((!guard&&!collapse)||shot);
  // Reset the HD attacker's small upper-body reach adjustment on every pose.
  if(f.hd){j.torso.position.x=0;j.torso.position.z=0;}
- const ram=attack==='ram',cut=['hammer','sword','cut'].includes(attack);
+ const ram=attack==='ram',cut=k==='r'||['hammer','sword','cut'].includes(attack);
  const moving=sin(phase*tau)*gait,sw=moving*(run?.34:.21),live=1-collapse;
  const pitch=((o.exert||0)+.038+breath*.012+(run?.20:.04)*gait+.105*guard+.20*hit-.49*recoil+.43*duck+.16*stun+.1*load)*live;
  const twist=(.16*moving-.16*guard-.53*load+(ram?-.37:.56)*hit-.25*brace+.24*duck+turn)*live;
@@ -112,7 +115,12 @@ function upper(f,o){
   fore=-.37-.29*guard+.2*recoil;
   angle=2.18-.60*guard-.21*recoil;
  }
- if(ram){shoulder=.28+.33*hit;fore=.05;angle=-.36;}
+ if(ram){
+  // Pass the weapon arm behind the shield before a ram. A binary change
+  // of pose here used to teleport the fist as the attack style changed.
+  const w=o.ramBlend??1;
+  shoulder=mix(shoulder,.28+.33*hit,w);fore=mix(fore,.05,w);angle=mix(angle,-.36,w);
+ }
  if(horse){shoulder=-.25-.74*hit;fore=-.59+.16*hit;angle=1.12+.53*hit-.38*load;}
  const openArm=collapse*(horse?-.04:.77);
  set(j.rightArm,shoulder*live+(horse?0:.28)*collapse,(cross?.43:.05)*live,(cross?.12:-.21)-.45*load-.26*stun-openArm);
@@ -153,7 +161,8 @@ export function pose(f,action='idle',phase=0,amount=1,direction=0){
  upper(f,{phase,guard,load,hit,brace:a==='guard'?.72*weight:0,gait:moving?weight:0,run:a==='run',
    recoil:a==='hit'?weight*sin(pi*limit(phase)):0,collapse:fall,breath:sin(phase*tau)*weight,
    shot:key(f)==='q',tilt:moving?0:.03*sin(phase*tau)*weight});
- feet(f,phase,a,moving?weight:0,.035*guard+.033*hit,null,direction);
+ feet(f,phase,a,moving?weight:0,.035*guard+.033*hit,null,direction,fall);
+ settleArms(f);
  shieldReaction(f,[],1,0);
  return f;
 }
@@ -318,14 +327,28 @@ function reach(f,style,target,amount,ratio=1){
  // A ram is driven through the palm. Preserving a generic blade bend
  // here would strike with the shield edge instead of its boss.
  const palmPole=ram?target.clone().sub(a).sub(localTip(f,style).applyQuaternion(f.root.getWorldQuaternion(new Quaternion()))):h.clone().sub(a);
- const radius=limit(Math.max(Math.abs(r-w)+.001,ram?palmPole.length():arm*.85),Math.abs(u-v)+.002,arm);
+ const radius=limit(Math.max(Math.abs(r-w)+.001,ram?palmPole.length():arm*.85),ram&&f.type==='r'?minSpan(u,v)+.016:Math.abs(u-v)+.002,arm);
  const span=limit((r*r+radius*radius-w*w)/(2*r),-radius,radius);
  palmPole.addScaledVector(d,-palmPole.dot(d));
  if(palmPole.lengthSq()<1e-8)palmPole.set(0,-1,0);
  const handDir=d.multiplyScalar(span).addScaledVector(palmPole.normalize(),sqrt(Math.max(0,radius*radius-span*span)));
  const needed=handDir.clone().add(a);
  const ray=handDir.clone().normalize(),elbowPole=e.clone().sub(a);
+ if(ram&&f.type==='r'){
+  // If the boss is at close range, fold the elbow behind the plate.
+  // Its authored position may be on the wrong side of the hand.
+  const back=needed.clone().sub(target).normalize();
+  const guide=V(.13,-.30,-.05).applyQuaternion(f.root.getWorldQuaternion(new Quaternion()));
+  elbowPole.copy(back.add(guide));
+ }
  elbowPole.addScaledVector(ray,-elbowPole.dot(ray));
+ if(style==='hammer'&&f.type==='r'){
+  // Near alignment, a nearly zero pole can reverse on adjacent samples.
+  // Ease toward the low guard before normalizing it.
+  const guide=V(.48,-.87,.08).applyQuaternion(f.root.getWorldQuaternion(new Quaternion()));
+  guide.addScaledVector(ray,-guide.dot(ray));
+  elbowPole.addScaledVector(guide,.075*(1-ease(elbowPole.length(),.007,.065))*(1-ease(amount,.82,1)));
+ }
  if(elbowPole.lengthSq()<1e-8)elbowPole.set(0,-1,0);
  const l=limit((radius*radius+u*u-v*v)/(2*radius),-u,u);
  const delta=ray.multiplyScalar(l).addScaledVector(elbowPole.normalize(),sqrt(Math.max(0,u*u-l*l)));
@@ -382,9 +405,10 @@ function bracePlate(f,target,side,w,other){
  const facing=(other?other.joints.torso.getWorldQuaternion(new Quaternion()).multiply(qrot(0,pi,0)):qrot(0,side*pi/2,0)).multiply(j.shield.quaternion.clone().invert());
  const offset=localTip(f,'ram').applyQuaternion(j.shield.quaternion).add(j.shield.position).applyQuaternion(facing);
  const needed=target.clone().sub(offset),ray=needed.clone().sub(a);
- const r=limit(ray.length(),Math.abs(u-v)+.0001,u+v-.0001);
+ const r=limit(ray.length(),minSpan(u,v),u+v-.0001);
  ray.normalize();
  const pole=V(-.09*side,-1,-.51*side);
+ if(!other)pole.applyAxisAngle(ray,-32*pi/180); // Leave room for a straight grip when braced.
  pole.addScaledVector(ray,-pole.dot(ray)).normalize();
  const l=(r*r+u*u-v*v)/(2*r);
  const elbow=ray.clone().multiplyScalar(l).addScaledVector(pole,sqrt(Math.max(0,u*u-l*l)));
@@ -404,6 +428,10 @@ function insideFight(t,A,B,beats,release,finish){
   rotateTo(j.rightArm,mid.sub(a),V(-.37,-.84,-.32),fight);
   const fore=world(j.rightFore);
   rotateTo(j.rightFore,world(j.weapon).sub(fore),V(-.53,.84,-.078),fight);
+  // After loss of the shaft the fist follows the forearm. Retaining the
+  // previous weapon bearing caused an arbitrary half turn as the ram ended.
+  const fist=new Quaternion().setFromUnitVectors(V(0,0,1),j.weapon.position.clone().normalize());
+  j.weapon.quaternion.slerp(fist,fight);
   setFingers(B,[.90,.94,.98,.98,.98].map(n=>n*fight));
  }
  // Keep the other rook's long weapon outside the clinch.
@@ -420,9 +448,9 @@ function insideFight(t,A,B,beats,release,finish){
  const flanked=ease(t,counterTime+.17,counterTime+.404)*(1-ease(t,finish+.055,finish+.32));
  if(flanked){
   rotateTo(j.leftArm,world(j.leftFore).sub(world(j.leftArm)),V(.38,-.63,.75),flanked);
-  rotateTo(j.leftFore,world(j.guard).sub(world(j.leftFore)),V(.32,-.69,.60),flanked);
+  rotateTo(j.leftFore,world(j.guard).sub(world(j.leftFore)),V(.51,-.43,.77),flanked);
   j.guard.quaternion.slerp(j.leftFore.getWorldQuaternion(new Quaternion()).invert()
-   .multiply(qrot(.21,-2.58,.13)),flanked);
+   .multiply(qrot(.12,.29,-.22)),flanked);
  }
  const fend=ease(t,ram.at-.38,ram.at-.16)*(1-ease(t,press.at-.21,press.at-.03));
  if(fend){
@@ -530,7 +558,10 @@ function perform(f,path,beats,side,t,final){
   const own=beat.side===side,kind=beat.kind;
   if(own){
    const fail=kind==='feint',shot=beat.style==='bolt',big=beat.style==='hammer'||beat.style==='ram';
-   if(d>=-.48&&d<=.38)o.attack=beat.style;
+   if(d>=-.48&&d<=.38){
+    o.attack=beat.style;
+    if(k==='r'&&beat.style==='ram')o.ramBlend=ease(d,-.48,-.235)*(1-ease(d,.125,.38));
+   }
    if(shot)o.shot=true;
    o.load+=pulse(d,big?-.56:-.44,-.20,.005)*(fail?.78:1);
    o.hit+=ease(d,-.255,-.01)*(1-ease(d,.114,.36))*(fail?.54:1);
@@ -566,13 +597,18 @@ function perform(f,path,beats,side,t,final){
    marks[i][2]-=heel*S*collapsed;
   }
  }
- feet(f,o.phase,'run',gait,kneel*(1-collapsed),marks);
+ feet(f,o.phase,'run',gait,kneel*(1-collapsed),marks,0,collapsed);
  // During a knockdown pivot around the pelvis, not about the toes. The
  // base translates as the hips drop, with a small bounce after first contact.
  f.root.position.set(x+side*.26*S*sin(end),0,z);
  if(k==='n')f.root.rotation.set(-.10*end,side*pi/2,-end*.94,'YXZ');
  else f.root.rotation.set(-end,side*pi/2,.075*collapsed,'YXZ');
  if(collapsed>0){
+  ground(f,beats,side,t,t0);
+ }
+}
+
+function ground(f,beats,side,t,t0){
   // Use the rendered geometry as floor support, excluding sheathed weapons.
   shieldReaction(f,beats,side,t);
   let low=Infinity;
@@ -584,7 +620,6 @@ function perform(f,path,beats,side,t,final){
    for(let i=0;i<p.count;i++)low=Math.min(low,m[1]*p.getX(i)+m[5]*p.getY(i)+m[9]*p.getZ(i)+m[13]);
   });
   f.root.position.y=-low+.08*pulse(t0,.10,.31,.54)+.018*pulse(t0,.78,.88,1.08);
- }
 }
 
 export function duelPlan(a,b,distance=3,variant=0,gripLevel='heavy',squeeze=1,strength){
@@ -653,6 +688,19 @@ export function duelPlan(a,b,distance=3,variant=0,gripLevel='heavy',squeeze=1,st
   if(A!==boundA||B!==boundB)resolve(A,B);
   held(t,A,B);weapons.free(t,A,B);
   if(weapons.loss)clearGrip(weapons.loss.side===1?A:B,t-weapons.release,weapons.launch,weapons.loss.load);
+  settleArms(A,t,1,beats,weapons.loss);
+  settleArms(B,t,-1,beats,weapons.loss);
+  if(a==='r')shieldReaction(A,beats,1,t);
+  if(b==='r'){
+   if(t<=final+.1)shieldReaction(B,beats,-1,t);
+   else{
+    // Re-ground after the last shield/arm constraints, with the loose hammer
+    // independent of the fallen body. Re-establish its world transform.
+    B.root.position.y=0;
+    ground(B,beats,-1,t,t-final);
+    weapons.free(t,A,B);
+   }
+  }
  }
  function held(t,A,B){
   base(t,A,B);

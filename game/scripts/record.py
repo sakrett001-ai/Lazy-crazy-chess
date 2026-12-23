@@ -1,7 +1,7 @@
 """Capture the rook duel from a local build, without streaming or an online renderer.
 
 From game/ after npm ci and npm run build, install playwright and its Chromium.
-Use --hd to require both detailed models in the standalone edition.
+Use --hd for detailed suits. Optional --skeleton records the black rook analysis.
 The output folder is a resumable cache for ONE edition, size and camera cut.
 
     python scripts/record.py --work shots --hd --frames 0,37,89,132,166,196,240,281,316,360
@@ -86,7 +86,7 @@ def capture(args, frames):
         page.on('pageerror', lambda e: errors.append(str(e)))
         page.on('console', lambda c: errors.append(c.text[:1200]) if c.type == 'error' else None)
         page.goto(args.html.resolve().as_uri())
-        page.add_style_tag(content='#world > :not(#back,#stage){display:none!important}')
+        page.add_style_tag(content='#world > :not(#back,#stage,#rigLayer){display:none!important}')
         page.evaluate("""() => {
           document.querySelector('[data-tab=duels]').click();
           document.querySelector('#brawl').click();
@@ -104,6 +104,12 @@ def capture(args, frames):
             raise RuntimeError('The current scene does not match the recorded cut')
         if args.hd and (not info['render'].get('hd') or sorted(info['render'].get('skins', [])) != ['Ivory', 'Onyx']):
             raise RuntimeError('The high-detail suits were not attached to both rooks')
+        if args.skeleton:
+            page.evaluate('''() => {
+             document.querySelector('#skeleton').click();
+             if(chessView().rig.color!=='b') document.querySelector('#rigSide').click();
+            }''')
+            assert page.evaluate("chessView().rig.color === 'b' && !document.querySelector('#rigLayer').hidden")
         for index, frame in enumerate(frames):
             target = args.work / f'{frame:04d}.png'
             if index and TICKS[frame] == TICKS[frames[index - 1]]:
@@ -217,6 +223,7 @@ def main():
     p.add_argument('--chromium', default=os.getenv('CHROMIUM'))
     p.add_argument('--width', type=int, choices=[640, 960, 1280, 1600, 1920], default=1280)
     p.add_argument('--hd', action='store_true', help='Require the high-detail models')
+    p.add_argument('--skeleton', action='store_true')
     p.add_argument('--gpu', action='store_true', help='Use default hardware acceleration instead of SwiftShader')
     p.add_argument('--jobs', type=int, default=1, choices=range(1, 5))
     p.add_argument('--crf', type=int, default=16, choices=range(12, 25), help='H.264 quality, lower is sharper')
@@ -237,7 +244,7 @@ def main():
     args.work.mkdir(exist_ok=True, parents=True)
     manifest = args.work / 'take.json'
     record = {'html_sha256': sha256(args.html.read_bytes()).hexdigest(), 'width': args.width,
-              'hd': args.hd, 'gpu': args.gpu, 'fps': FPS, 'ticks': TICKS, 'duration': DURATION}
+              'hd': args.hd, 'skeleton': args.skeleton, 'gpu': args.gpu, 'fps': FPS, 'ticks': TICKS, 'duration': DURATION}
     if manifest.exists():
         if json.loads(manifest.read_text()) != record:
             p.error('Changed build or options. Use a new --work directory.')
