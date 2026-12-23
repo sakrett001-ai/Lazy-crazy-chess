@@ -38,6 +38,24 @@ export function unpackRooks(buffer){
    }
    if(w!==255)throw Error('Bad skin weights');
   }
+  // The two closed palm islands have already been removed. Reuse their
+  // otherwise unused palette slots for graduated forearm twist. Preserve
+  // imported weights near the elbow, including the rigid elbow cap.
+  for(const i of [7,15]){
+   const a=pivots[i],d=pivots[i+1].clone().sub(a);
+   d.multiplyScalar(1/d.lengthSq());
+   for(let k=0;k<n;k++){
+    const base=4*k,r=3*k;
+    if(joints[base]!==i)continue;
+    const u=(pos[r]-a.x)*d.x+(pos[r+1]-a.y)*d.y+(pos[r+2]-a.z)*d.z;
+    if(u<=.40)continue;
+    let slot=base+3;while(slot>base&&weights[slot])slot--;
+    if(slot===base)continue;
+    const w=Math.min(1,(u-.40)/.50);
+    const amount=Math.round(weights[base]*w*w*(3-2*w));
+    joints[slot]=i+1;weights[slot]=amount;weights[base]-=amount;
+   }
+  }
   const geo=new T.BufferGeometry();
   geo.setAttribute('position',new T.BufferAttribute(pos,3));
   geo.setAttribute('normal',new T.BufferAttribute(normals,3,true));
@@ -83,9 +101,10 @@ export function dressRook(f,asset){
   bones[i]=b;inverse[i]=new T.Matrix4().makeTranslation(-p[i].x,-p[i].y,-p[i].z);
   parent.add(b);return b;
  }
- function limb(i,parent,tip,length,thickness){
-  const src=p[i+1].clone().sub(p[i]),dst=tip.position.clone();
+ function limb(i,parent,tip,length,thickness,bind=i){
+  const src=p[bind+1].clone().sub(p[bind]),dst=tip.position.clone();
   const b=bone(i,parent,V(),thickness);
+  if(bind!==i)inverse[i].copy(inverse[bind]);
   const ratio=(length||dst.length())/(src.length()*thickness);
   // Only stretch the longitudinal component of a sleeve or leg.
   const axis=src.normalize(),r=ratio-1;
@@ -102,7 +121,8 @@ export function dressRook(f,asset){
   const leg=j[side+'Leg'],shin=j[side+'Shin'],foot=j[side+'Foot'];
   limb(base,arm,fore,null,.51);
   limb(base+1,fore,hand,hand.position.length()-.027,.48);
-  bone(base+2,hand);
+  const roll=new T.Group();roll.name=side+'Roll';fore.add(roll);j[roll.name]=roll;
+  limb(base+2,roll,hand,hand.position.length()-.027,.48,base+1);
   bone(base+3,arm,p[base+3].clone().sub(p[base]).multiplyScalar(k),k);
   limb(base+4,leg,shin,null,.53);
   limb(base+5,shin,foot,null,.53);
