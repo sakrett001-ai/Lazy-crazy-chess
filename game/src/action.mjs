@@ -96,6 +96,23 @@ function feet(f,phase,action,amp,crouch,marks,direction=0,collapse=0){
 }
 
 // Absolute joint targets make both scrubbing and repeated previews deterministic.
+// Relative to the fighter's own forward axis. The shield leads during
+// approach and recovery. Hand the chest back to the strike solver before
+// a swing, a block or close contact. Seeking never depends on the last pose.
+function guardLead(t,beats,side){
+ let ready=1;
+ for(const e of beats){
+  const d=t-e.at;
+  if(d<-.54)break;
+  if(e.brawl)return ready*(1-ease(d,-.54,-.31));
+  const attack=e.side===side;
+  const leave=attack?ease(d,-.51,-.23):ease(d,-.30,-.075);
+  if(e.kind==='finish')return ready*(1-leave);
+  const reset=ease(d,.148,.455);
+  ready*=1-leave*(1-reset);
+ }
+ return ready;
+}
 function upper(f,o){
  const j=f.joints,k=key(f),{load=0,hit=0,swing=0,brace=0,recoil=0,duck=0,stun=0,collapse=0,
    gait=0,run=false,guard=0,open=0,turn=0,phase=0,attack=combat[k],shot=false,breath=0,glance=0,tilt=0}=o;
@@ -105,7 +122,10 @@ function upper(f,o){
  const ram=attack==='ram',cut=k==='r'||['hammer','sword','cut'].includes(attack);
  const moving=sin(phase*tau)*gait,sw=moving*(run?.34:.21),live=1-collapse;
  const pitch=((o.exert||0)+.038+breath*.012+(run?.20:.04)*gait+.105*guard+.20*hit-.49*recoil+.43*duck+.16*stun+.1*load)*live;
- const twist=(.16*moving-.16*guard-.53*load+(ram?-.37:.56)*hit-.25*brace+.24*duck+turn)*live;
+ const lead=o.lead||0;
+ const natural=(.16*moving-.16*guard-.53*load+(ram?-.37:.56)*hit-.25*brace+.24*duck+turn)*live;
+ // A small amount of the stride still travels through the shoulder line.
+ const twist=mix(natural,-.475+.23*(natural+.16),lead);
  set(j.torso,pitch,twist,(.058*moving-.12*duck+.12*recoil+.10*swing)*live);
  // Cancel the chest twist so that the victim stays in view during a parry.
  j.head.quaternion.copy(j.torso.quaternion).invert().multiply(qrot(tilt*live,glance*live,0));
@@ -136,6 +156,10 @@ function upper(f,o){
   shoulder=mix(shoulder,.28+.33*hit,w);fore=mix(fore,.05,w);angle=mix(angle,-.36,w);
  }
  if(horse){shoulder=-.25-.74*hit;fore=-.59+.16*hit;angle=1.12+.53*hit-.38*load;}
+ shoulder+=.10*lead;
+ // Keep the weapon below the eye line until the striking shoulder opens.
+ fore+=.158*lead;
+ angle+=.215*lead;
  const openArm=collapse*(horse?-.04:.77);
  set(j.rightArm,shoulder*live+(horse?0:.28)*collapse,(cross?.43:.05)*live,(cross?.12:-.21)-.45*load-.26*stun-openArm);
  set(j.rightFore,(fore-shoulder)*live+(horse?0:.56)*collapse);
@@ -144,7 +168,7 @@ function upper(f,o){
  if(weapon){
   const cant=k==='p'||k==='n'?pi/6:cross?pi/2:0;
   const worldPitch=mix(angle-pitch,horse?.16:-.024,collapse)-cant;
-  const facing=(.04-.23*load+.03*hit)*live-.64*collapse;
+  const facing=.275*lead+(.04-.23*load+.03*hit)*live-.64*collapse;
   weapon.quaternion.copy(j.rightFore.quaternion).invert().multiply(j.rightArm.quaternion.clone().invert())
    .multiply(qrot(worldPitch,facing,-.12*parry-.14*load-.24*collapse));
  }
@@ -153,6 +177,10 @@ function upper(f,o){
  if(armed(k)){left=-.12-.28*guard-.62*block-(ram?.87*hit:0)-sw*.52;elbow=-.20-.35*guard-.08*block;}
  if(cross||horse){left=-.64-.35*guard;elbow=-.53;}
  if(k==='b')left+=.39*hit;
+ // Lift the bent arm from the shoulder. Counterturn the strapped shield
+ // so its face still covers the sternum as the right side draws back.
+ left-=.165*lead;
+ elbow-=.18*lead;
  set(j.leftArm,(left+open*.69)*live+(horse?0:.13)*collapse,cross?-.28:-.07,open*.83*live+(cross?-.12:.18)+.19*load+.16*recoil+(horse?-.19:.57)*collapse+(armed(k)?.20*(1-guard):0));
  set(j.leftFore,(elbow-left+.75*open)*live+(horse?0:.56)*collapse);
  if(j.guard){
@@ -160,7 +188,7 @@ function upper(f,o){
    const elbow=world(j.leftFore),support=world(j.weapon,V(0,.012,.082).multiplyScalar(scale(f)));
    rotateTo(j.leftFore,world(j.guard).sub(elbow),support.sub(elbow),live);
   }
-  const dir=armed(k)?-.20+.16*block+.38*open*live:0;
+  const dir=armed(k)?-.20+.16*block+.38*open*live+(o.waiting?.230:.323)*lead:0;
   j.guard.quaternion.copy(j.leftFore.quaternion).invert().multiply(j.leftArm.quaternion.clone().invert())
    .multiply(qrot(-pitch-.05-.19*block,dir,.12-.3*collapse));
  }
@@ -172,7 +200,7 @@ export function pose(f,action='idle',phase=0,amount=1,direction=0){
  const attack=a==='attack',guard=(attack||a==='guard'||a==='hit')?weight:0;
  const hit=attack?pulse(phase,.26,.51,.8)*weight:0,load=attack?pulse(phase,0,.26,.5)*weight:0;
  const fall=a==='fall'?ease(phase):0;
- upper(f,{phase,guard,load,hit,brace:a==='guard'?.72*weight:0,gait:moving?weight:0,run:a==='run',
+ upper(f,{phase,guard,load,hit,lead:key(f)==='r'&&a==='guard'?weight:0,brace:a==='guard'?.72*weight:0,gait:moving?weight:0,run:a==='run',
    recoil:a==='hit'?weight*sin(pi*limit(phase)):0,collapse:fall,breath:sin(phase*tau)*weight,
    shot:key(f)==='q',tilt:moving?0:.03*sin(phase*tau)*weight});
  feet(f,phase,a,moving?weight:0,.035*guard+.033*hit,null,direction,fall);
@@ -347,7 +375,7 @@ function rotateTo(j,from,to,amount){
  const local=j.parent.getWorldQuaternion(new Quaternion()).invert().multiply(aim).multiply(q);
  j.quaternion.slerp(local,amount);
 }
-function reach(f,style,target,amount,ratio=1){
+function reach(f,style,target,amount,ratio=1,clearance=0){
  const j=f.joints,ram=style==='ram';
  const upper=ram?j.leftArm:j.rightArm,fore=ram?j.leftFore:j.rightFore,hand=ram?j.guard:j.weapon;
  const a=world(upper),e=world(fore),h=world(hand);
@@ -381,6 +409,7 @@ function reach(f,style,target,amount,ratio=1){
   // Ease toward the low guard before normalizing it.
   const guide=V(.48,-.87,.08).applyQuaternion(f.root.getWorldQuaternion(new Quaternion()));
   guide.addScaledVector(ray,-guide.dot(ray));
+  if(clearance)elbowPole.addScaledVector(guide,.5*clearance*(1-ease(elbowPole.length(),.01,.11)));
   elbowPole.addScaledVector(guide,.075*(1-ease(elbowPole.length(),.007,.065))*(1-ease(amount,.82,1)));
  }
  if(elbowPole.lengthSq()<1e-8)elbowPole.set(0,-1,0);
@@ -473,9 +502,9 @@ function insideFight(t,A,B,beats,release,finish){
  const ready=1-ease(t,beats[0].at+.07,beats[0].at+.50);
  if(ready){
   const arm=B.joints;
-  rotateTo(arm.rightFore,world(arm.weapon).sub(world(arm.rightFore)),V(-.84,-.50,-.22),ready);
+  rotateTo(arm.rightFore,world(arm.weapon).sub(world(arm.rightFore)),V(-.54,-.737,-.407),ready);
   rotateTo(arm.weapon,V(0,1,0).applyQuaternion(arm.weapon.getWorldQuaternion(new Quaternion())),
-   V(-.94,.285,-.18),ready);
+   V(-.42,.893,-.11),ready);
  }
  if(t<release+.39)return;
  const j=B.joints;
@@ -673,6 +702,8 @@ function perform(f,path,beats,side,t,final,steps,probe=false){
   const wind=1-ease(t,beats[0].at-.48,beats[0].at-.2);
   o.gait*=1-.52*wind;
   if(!loss){
+   // Move the rim outside the path of the hammer before the chest turns.
+   o.open+=.40*pulse(t,beats[0].at-.38,beats[0].at-.065,beats[0].at+.125);
    if(step?.drive){
     const {yaw,lean,sink}=step.drive;
     o.hipYaw=yaw;
@@ -695,6 +726,10 @@ function perform(f,path,beats,side,t,final,steps,probe=false){
  }
  if(k==='q')o.shot=beats.some(e=>e.style==='bolt'&&e.side===side&&t>=e.at-.64&&t<e.at+.37);
  if(k==='b'&&!loss&&t0>.24)o.turn+=.12*ease(t0,.24,.82);
+ if(path[0].shieldFirst){
+  o.lead=guardLead(t,beats,side);
+  o.waiting=loss;
+ }
  upper(f,o);
  const marks=step?.marks??stepTargets(path,t,side,S,legClock);
  for(let i=0;i<2;i++)for(let j=0;j<3;j++)marks[i][j]*=1-collapsed;
@@ -765,6 +800,7 @@ export function duelPlan(a,b,distance=3,variant=0,gripLevel='heavy',squeeze=1,st
  }
  const weapons=hammerSequence(a,b,beats,gripLevel,squeeze,strength);
  const paths=[placement(1,a,a,b,beats,distance,variant),placement(-1,b,a,b,beats,distance,variant)];
+ if(a==='r'&&b==='r')for(const path of paths)path[0].shieldFirst=true;
  const final=clock,duration=clock+1.35;
  const fall={at:clock+.79,kind:'fall',side:1,x:1,y:.025,z:0,power:.59};
  events.push(fall);
@@ -922,8 +958,11 @@ export function duelPlan(a,b,distance=3,variant=0,gripLevel='heavy',squeeze=1,st
     const ratio=1+j.hammer.position.y/(.395*actor.scale);
     if(e.kind==='shield'&&key(victim)==='r'&&weight>0){
      const n=V(0,0,1).applyQuaternion(victim.joints.shield.getWorldQuaternion(new Quaternion()));
+     // Keep the approach outside the swept face while the forearm is
+     // turning. The contact target is unchanged at and after impact.
+     const clearance=weapons.loss&&e===beats[0]?.11*pulse(d,-.235,-.100,-.002):0;
      for(let i=0;i<(weight>.9?6:1);i++){
-      reach(actor,e.style,p.clone().addScaledVector(n,hammerExtent(actor,n)),i?ease(weight,.9,1):weight,ratio);
+      reach(actor,e.style,p.clone().addScaledVector(n,hammerExtent(actor,n)+clearance),i?ease(weight,.9,1):weight,ratio,clearance);
      }
      // Contact marker is projected from the centre onto the shield plane.
      const center=world(j.hammer,V(0,.395*actor.scale,0));

@@ -12,7 +12,7 @@ export function combatCamera(t,plan,aspect){
   const wide=sat(start/.365);
   // Keep the raised hammer and both soles in frame on the last step.
   const rise=phase(.26,.96);
-  x=mix(-.37-.15*wide,.017,k);y=.646+.087*rise;yaw=mix(-.19,-.03,k);lift=.012;
+  x=mix(-.37-.15*wide,.017,k);y=.646+.087*rise;yaw=mix(-.148,-.03,k);lift=.012+.127*(1-phase(.028,.94));
   distance=mix(3.34+.19*wide,3.017,k)+.111*rise;shot='approach';
  }else if(u<2.52){
   const k=phase(1.5,2.73);

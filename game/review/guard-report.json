@@ -1,0 +1,240 @@
+{
+  "scene": "HD a4xf4 variant 1, default grip",
+  "definitions": "Local +Z. Left shoulder and grip relative to their right counterparts. Shield boss relative to the centre of the hammer head, not a surface distance. After release the hammer moves freely.",
+  "versions": [
+    {
+      "version": "0.12.0",
+      "rows": [
+        {
+          "time_s": 0,
+          "color": "w",
+          "chest_deg": -14.217,
+          "leftShoulderLead_cm": 15.366,
+          "leftHandLead_cm": 24.002,
+          "shieldLead_cm": 0.646
+        },
+        {
+          "time_s": 0,
+          "color": "b",
+          "chest_deg": -9.167,
+          "leftShoulderLead_cm": 10.138,
+          "leftHandLead_cm": 19.742,
+          "shieldLead_cm": -19.453
+        },
+        {
+          "time_s": 0.2,
+          "color": "w",
+          "chest_deg": -6.921,
+          "leftShoulderLead_cm": 8.542,
+          "leftHandLead_cm": 18.292,
+          "shieldLead_cm": -5.313
+        },
+        {
+          "time_s": 0.2,
+          "color": "b",
+          "chest_deg": -8.992,
+          "leftShoulderLead_cm": 10.014,
+          "leftHandLead_cm": 19.683,
+          "shieldLead_cm": -19.483
+        },
+        {
+          "time_s": 0.375,
+          "color": "w",
+          "chest_deg": -3.427,
+          "leftShoulderLead_cm": 4.356,
+          "leftHandLead_cm": 10.291,
+          "shieldLead_cm": -12.642
+        },
+        {
+          "time_s": 0.375,
+          "color": "b",
+          "chest_deg": -9.539,
+          "leftShoulderLead_cm": 10.398,
+          "leftHandLead_cm": 19.109,
+          "shieldLead_cm": -20.113
+        },
+        {
+          "time_s": 0.45,
+          "color": "w",
+          "chest_deg": -5.618,
+          "leftShoulderLead_cm": 6.245,
+          "leftHandLead_cm": 10.844,
+          "shieldLead_cm": -11.671
+        },
+        {
+          "time_s": 0.45,
+          "color": "b",
+          "chest_deg": -9.738,
+          "leftShoulderLead_cm": 10.536,
+          "leftHandLead_cm": 18.911,
+          "shieldLead_cm": -20.331
+        },
+        {
+          "time_s": 0.6,
+          "color": "w",
+          "chest_deg": -13.252,
+          "leftShoulderLead_cm": 13.654,
+          "leftHandLead_cm": 18.291,
+          "shieldLead_cm": -3.859
+        },
+        {
+          "time_s": 0.6,
+          "color": "b",
+          "chest_deg": -9.083,
+          "leftShoulderLead_cm": 10.078,
+          "leftHandLead_cm": 19.332,
+          "shieldLead_cm": -19.827
+        },
+        {
+          "time_s": 1.5,
+          "color": "w",
+          "chest_deg": -10.646,
+          "leftShoulderLead_cm": 11.189,
+          "leftHandLead_cm": 15.77,
+          "shieldLead_cm": -8.683
+        },
+        {
+          "time_s": 1.5,
+          "color": "b",
+          "chest_deg": -10.555,
+          "leftShoulderLead_cm": 11.691,
+          "leftHandLead_cm": 20.48,
+          "shieldLead_cm": -8.356
+        },
+        {
+          "time_s": 2.35,
+          "color": "w",
+          "chest_deg": -9.814,
+          "leftShoulderLead_cm": 10.981,
+          "leftHandLead_cm": 18.946,
+          "shieldLead_cm": -3.728
+        },
+        {
+          "time_s": 2.35,
+          "color": "b",
+          "chest_deg": -9.15,
+          "leftShoulderLead_cm": 10.106,
+          "leftHandLead_cm": 16.773,
+          "shieldLead_cm": -5.114
+        }
+      ]
+    },
+    {
+      "version": "0.13.0",
+      "rows": [
+        {
+          "time_s": 0,
+          "color": "w",
+          "chest_deg": -28.377,
+          "leftShoulderLead_cm": 30.216,
+          "leftHandLead_cm": 53.401,
+          "shieldLead_cm": 21.155
+        },
+        {
+          "time_s": 0,
+          "color": "b",
+          "chest_deg": -27.215,
+          "leftShoulderLead_cm": 29.146,
+          "leftHandLead_cm": 60.17,
+          "shieldLead_cm": 53.245
+        },
+        {
+          "time_s": 0.2,
+          "color": "w",
+          "chest_deg": -26.699,
+          "leftShoulderLead_cm": 29.339,
+          "leftHandLead_cm": 57.789,
+          "shieldLead_cm": 25.726
+        },
+        {
+          "time_s": 0.2,
+          "color": "b",
+          "chest_deg": -27.175,
+          "leftShoulderLead_cm": 29.163,
+          "leftHandLead_cm": 60.382,
+          "shieldLead_cm": 53.46
+        },
+        {
+          "time_s": 0.375,
+          "color": "w",
+          "chest_deg": -25.895,
+          "leftShoulderLead_cm": 28.141,
+          "leftHandLead_cm": 53.708,
+          "shieldLead_cm": 21.732
+        },
+        {
+          "time_s": 0.375,
+          "color": "b",
+          "chest_deg": -27.301,
+          "leftShoulderLead_cm": 29.112,
+          "leftHandLead_cm": 59.437,
+          "shieldLead_cm": 52.502
+        },
+        {
+          "time_s": 0.45,
+          "color": "w",
+          "chest_deg": -26.399,
+          "leftShoulderLead_cm": 28.233,
+          "leftHandLead_cm": 51.917,
+          "shieldLead_cm": 20.324
+        },
+        {
+          "time_s": 0.45,
+          "color": "b",
+          "chest_deg": -27.347,
+          "leftShoulderLead_cm": 29.092,
+          "leftHandLead_cm": 59.096,
+          "shieldLead_cm": 52.158
+        },
+        {
+          "time_s": 0.6,
+          "color": "w",
+          "chest_deg": -28.155,
+          "leftShoulderLead_cm": 29.363,
+          "leftHandLead_cm": 50.786,
+          "shieldLead_cm": 19.787
+        },
+        {
+          "time_s": 0.6,
+          "color": "b",
+          "chest_deg": -27.196,
+          "leftShoulderLead_cm": 29.155,
+          "leftHandLead_cm": 60.124,
+          "shieldLead_cm": 53.197
+        },
+        {
+          "time_s": 1.5,
+          "color": "w",
+          "chest_deg": -21.49,
+          "leftShoulderLead_cm": 22.857,
+          "leftHandLead_cm": 37.795,
+          "shieldLead_cm": 7.308
+        },
+        {
+          "time_s": 1.5,
+          "color": "b",
+          "chest_deg": -21.444,
+          "leftShoulderLead_cm": 23.355,
+          "leftHandLead_cm": 43.155,
+          "shieldLead_cm": 13.406
+        },
+        {
+          "time_s": 2.35,
+          "color": "w",
+          "chest_deg": -23.008,
+          "leftShoulderLead_cm": 25.043,
+          "leftHandLead_cm": 43.67,
+          "shieldLead_cm": 14.636
+        },
+        {
+          "time_s": 2.35,
+          "color": "b",
+          "chest_deg": -22.729,
+          "leftShoulderLead_cm": 24.625,
+          "leftHandLead_cm": 43.317,
+          "shieldLead_cm": 4.105
+        }
+      ]
+    }
+  ]
+}

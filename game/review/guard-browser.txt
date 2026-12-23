@@ -1,0 +1,5 @@
+PASS overhead stance, mobile buttons, mass on release, camera switch, position unchanged
+PASS second elbow, drawn overlay and touch targets at 360 x 640
+PASS change side, step, switch detail, toggle, landscape, skip to board
+PASS gallery, both rooks, hide skeleton on bishop
+PASS corrective step on/off, same pose time and HD pair, mobile controls, reset on exit
