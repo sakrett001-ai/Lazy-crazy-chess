@@ -15,9 +15,10 @@ const profiles={
  q:['Арбалетчица','Двойная угроза','Палец лежит у спуска арбалета. Ферзь открывает бой выстрелом и переходит на кинжал, когда соперник подходит вплотную.'],
  k:['Командир','Ответный удар','Кованая перчатка защищает запястье. Король держит щит у корпуса, отводит клинок противника и отвечает мечом.']
 };
-let view,analyse=false,chosen=0,rigData=null;
+let view,analyse=false,overhead=false,chosen=0,rigData=null;
 function resetAnalysis(){
- analyse=false;chosen=0;rigData=null;
+ analyse=false;overhead=false;chosen=0;rigData=null;
+ $('footCam').hidden=true;
  $('skeleton').hidden=$('rigSide').hidden=$('rigLayer').hidden=true;
 }
 function showJoints(){
@@ -31,15 +32,18 @@ function showJoints(){
  btn.setAttribute('aria-pressed',String(analyse));
  side.hidden=!analyse||first!=='r'||second!=='r';
  $('rigLayer').hidden=!analyse;
+ $('footCam').hidden=!analyse||!record;
+ $('footCam').setAttribute('aria-pressed',String(overhead));
  if(!analyse){rigData=null;return}
  if(first!=='r')chosen=1;
  if(second!=='r')chosen=0;
- rigData=view.joints($('rigLayer'),chosen);
+ rigData=view.joints($('rigLayer'),chosen,overhead);
  side.textContent=rigData.color==='w'?'♖':'♜';
  side.title=rigData.color==='w'?'Выбрать чёрную ладью':'Выбрать белую ладью';
  side.setAttribute('aria-label',side.title);
 }
 $('skeleton').onclick=()=>{analyse=!analyse;refreshDetail()};
+$('footCam').onclick=()=>{overhead=!overhead;resetOrbit();refreshDetail()};
 $('rigSide').onclick=()=>{chosen=1-chosen;refreshDetail()};
 const orbit={yaw:0,zoom:0};
 function resetOrbit(){
@@ -210,6 +214,11 @@ $('brawl').onclick=()=>{
  const s=demo('breach'),g=new Game(s.fen);
  showFight(g.play(s.from,s.to),false,{level:'heavy',strength:[1,1,1,1,1],showcase:true});
 };
+$('stanceLab').onclick=()=>{
+ $('brawl').click();
+ analyse=true;overhead=true;chosen=0;
+ seekTo(0);
+};
 $('jointLab').onclick=()=>{
  $('brawl').click();
  analyse=true;chosen=1;
@@ -257,7 +266,7 @@ function drawFight(){
  needRooks(record.piece==='r'||record.victim.type==='r');
  const snap=plan.weapons.reading(time);
  const near=(inspection||highlights.length>0)&&(closeUp??(!analyse&&(time-snap.at>.012&&time-snap.at<.205)));
- view.frame(time,near,paused?orbit:null);
+ view.frame(time,near,paused?orbit:null,analyse&&overhead);
  showJoints();
  $('seek').value=Math.round(time/plan.duration*10000);
  if(highlights.length){

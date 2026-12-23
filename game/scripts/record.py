@@ -2,6 +2,7 @@
 
 From game/ after npm ci and npm run build, install playwright and its Chromium.
 Use --hd for detailed suits. Optional --skeleton records the black rook analysis.
+--balance cuts between the overhead brace view, the side inspection and the clean finish.
 The output folder is a resumable cache for ONE edition, size and camera cut.
 
     python scripts/record.py --work shots --hd --frames 0,37,89,132,166,196,240,281,316,360
@@ -104,6 +105,9 @@ def capture(args, frames):
             raise RuntimeError('The current scene does not match the recorded cut')
         if args.hd and (not info['render'].get('hd') or sorted(info['render'].get('skins', [])) != ['Ivory', 'Onyx']):
             raise RuntimeError('The high-detail suits were not attached to both rooks')
+        if args.balance:
+            page.evaluate("document.getElementById('stanceLab').click()")
+            assert page.evaluate("chessView().rig.overhead")
         if args.skeleton:
             page.evaluate('''() => {
              document.querySelector('#skeleton').click();
@@ -115,13 +119,25 @@ def capture(args, frames):
             if index and TICKS[frame] == TICKS[frames[index - 1]]:
                 data = (args.work / f'{frames[index - 1]:04d}.png').read_bytes()
             else:
-                state = page.evaluate("""tick => {
+                state = page.evaluate("""([tick,edit]) => {
+                    const seconds=tick*8.755/10000;
+                    if(edit){
+                      const hit=id=>document.getElementById(id).click();
+                      const top=seconds<1.44||(seconds>=4.72&&seconds<6.22);
+                      const black=seconds>=1.44;
+                      const rig=seconds<6.22;
+                      if(!!chessView().rig!==rig)hit('skeleton');
+                      if(rig){
+                       if(chessView().rig.overhead!==top)hit('footCam');
+                       if((chessView().rig.color==='b')!==black)hit('rigSide');
+                      }
+                    }
                     const seek = document.getElementById('seek');
                     seek.value = tick;
                     seek.dispatchEvent(new Event('input'));
                     const view = chessView();
                     return [view.time,view.paused,view.render.hd,view.render.skins];
-                }""", TICKS[frame])
+                }""", [TICKS[frame],args.balance])
                 if (abs(state[0] - TICKS[frame]*DURATION/10000) > 1e-6 or not state[1]
                         or (args.hd and (not state[2] or sorted(state[3]) != ['Ivory', 'Onyx']))):
                     raise RuntimeError(f'Incorrect seek or missing geometry at frame {frame}: {state}')
@@ -223,7 +239,9 @@ def main():
     p.add_argument('--chromium', default=os.getenv('CHROMIUM'))
     p.add_argument('--width', type=int, choices=[640, 960, 1280, 1600, 1920], default=1280)
     p.add_argument('--hd', action='store_true', help='Require the high-detail models')
-    p.add_argument('--skeleton', action='store_true')
+    cut = p.add_mutually_exclusive_group()
+    cut.add_argument('--skeleton', action='store_true')
+    cut.add_argument('--balance', action='store_true')
     p.add_argument('--gpu', action='store_true', help='Use default hardware acceleration instead of SwiftShader')
     p.add_argument('--jobs', type=int, default=1, choices=range(1, 5))
     p.add_argument('--crf', type=int, default=16, choices=range(12, 25), help='H.264 quality, lower is sharper')
@@ -244,7 +262,7 @@ def main():
     args.work.mkdir(exist_ok=True, parents=True)
     manifest = args.work / 'take.json'
     record = {'html_sha256': sha256(args.html.read_bytes()).hexdigest(), 'width': args.width,
-              'hd': args.hd, 'skeleton': args.skeleton, 'gpu': args.gpu, 'fps': FPS, 'ticks': TICKS, 'duration': DURATION}
+              'hd': args.hd, 'skeleton': args.skeleton, 'balance': args.balance, 'gpu': args.gpu, 'fps': FPS, 'ticks': TICKS, 'duration': DURATION}
     if manifest.exists():
         if json.loads(manifest.read_text()) != record:
             p.error('Changed build or options. Use a new --work directory.')

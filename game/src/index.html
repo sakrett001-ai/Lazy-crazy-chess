@@ -11,6 +11,7 @@
 <div id="controls">
  <button id="skeleton" hidden title="Показать суставы" aria-pressed="false">Скелет</button>
  <button id="rigSide" hidden aria-label="Выбрать вторую ладью" title="Выбрать вторую ладью">♜</button>
+ <button id="footCam" hidden title="Опора и центр масс" aria-label="Опора и центр масс" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="m12 2 10 5-10 5L2 7zM2 12l10 5 10-5M2 17l10 5 10-5"/></svg></button>
  <button id="prevTick" aria-label="Назад на 1/120 секунды" title="Назад на 1/120 с (,)">‹</button>
  <button id="nextTick" aria-label="Вперёд на 1/120 секунды" title="Вперёд на 1/120 с (.)">›</button>
  <button id="detail" hidden aria-pressed="false" title="Детализация ладей">HD</button>
@@ -46,7 +47,8 @@
  <small>Ладьи · Таран, локти и борьба щитов</small>
  <svg width="25" height="25" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="12" stroke="currentColor" fill="none"/><path fill="currentColor" d="M11 8.6 19 14l-8 5.4Z"/></svg>
 </button>
-<button id="jointLab"><b>Проверить суставы</b><span>Скелет обеих ладей · углы в паузе</span></button>
+<div id="labs"><button id="stanceLab"><b>Опора и шаг</b><span>Центр масс и следы стоп</span></button>
+<button id="jointLab"><b>Проверить суставы</b><span>Скелет и углы</span></button></div>
 <div id="bench">
  <small>ЛАДЬЯ × ЛАДЬЯ</small><h2>Испытание хвата</h2>
  <p>Выберите силу ответного удара. Следите за молотом чёрных.</p>

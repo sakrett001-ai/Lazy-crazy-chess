@@ -102,10 +102,10 @@ export function settleArms(f,t=0,side=0,beats=[],loss=null){
   const d=t-e.at,own=e.side===side;
   if(d<-.52||d>1.35)continue;
   if(e.kind==='drive'){
-   press=ramp(d,-.42,-.19)*(1-ramp(d,e.duration+.165,e.duration+.4));
+   press=ramp(d,-.35,-.19)*(1-ramp(d,e.duration+.165,e.duration+.4));
    plate=Math.max(plate,press);
   }else if(own&&e.style==='ram'){
-   plate=Math.max(plate,ramp(d,-.121,-.006)*(1-ramp(d,.101,.195)));
+   plate=Math.max(plate,ramp(d,-.121,-.006)*(1-ramp(d,.101,.174)));
   }else if(!own&&e.kind==='shield'){
    plate=Math.max(plate,ramp(d,-.15,-.025)*(1-ramp(d,.148,.31)));
   }

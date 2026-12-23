@@ -1,0 +1,181 @@
+{
+  "move": "a4xf4",
+  "actors": [
+    "Ivory",
+    "Onyx"
+  ],
+  "variant": 1,
+  "impact": "heavy",
+  "hz": 120,
+  "units": "Geometric angles in degrees. Counts are individual limb samples. World rotation is per 1/120 s.",
+  "baseline": {
+    "version": "0.8.0",
+    "frames": 1051,
+    "observationsPerJoint": 4204,
+    "peaks_deg": {
+      "elbow": 139.09,
+      "wrist": 57.47,
+      "knee": 133.84,
+      "ankle": 53.27,
+      "elevation": 106.9
+    },
+    "wristOver60": 0,
+    "elbowOver140": 0,
+    "anklePositivePeaks_deg": {
+      "plant": 52.96,
+      "swing": 53.27,
+      "blackFall": 24.17
+    },
+    "maxHandWorldStep_deg": {
+      "w": 17.62,
+      "b": 20.36
+    },
+    "release": {
+      "time_s": 2.132,
+      "blackRightWrist_deg": 44.13
+    },
+    "elbowImpacts": [
+      {
+        "time_s": 3.715,
+        "actor": "b",
+        "rightElbow_deg": 97.33,
+        "rightWrist_deg": 30.82,
+        "rightElbowWorld_m": [
+          -0.4708,
+          1.2459,
+          -0.1634
+        ]
+      },
+      {
+        "time_s": 4.345,
+        "actor": "b",
+        "rightElbow_deg": 94.34,
+        "rightWrist_deg": 30.82,
+        "rightElbowWorld_m": [
+          -0.5996,
+          1.1423,
+          -0.0868
+        ]
+      }
+    ],
+    "poseAt6_50s_deg": {
+      "w_left": {
+        "elbow": 124.27,
+        "roll": 30.25,
+        "wrist": 39.72,
+        "knee": 51.68,
+        "ankle": 18.57,
+        "elevation": 24.75
+      },
+      "w_right": {
+        "elbow": 79.91,
+        "roll": 13.09,
+        "wrist": 34.9,
+        "knee": 65.77,
+        "ankle": 22.44,
+        "elevation": 36.81
+      },
+      "b_left": {
+        "elbow": 13.17,
+        "roll": -67.59,
+        "wrist": 24.26,
+        "knee": 29.85,
+        "ankle": 6.28,
+        "elevation": 47.65
+      },
+      "b_right": {
+        "elbow": 120.02,
+        "roll": 0,
+        "wrist": 0,
+        "knee": 24.04,
+        "ankle": 25.56,
+        "elevation": 37.95
+      }
+    }
+  },
+  "current": {
+    "version": "0.9.0",
+    "frames": 1051,
+    "observationsPerJoint": 4204,
+    "peaks_deg": {
+      "elbow": 138.96,
+      "wrist": 59.12,
+      "knee": 129.38,
+      "ankle": 37.67,
+      "elevation": 103.88
+    },
+    "wristOver60": 0,
+    "elbowOver140": 0,
+    "anklePositivePeaks_deg": {
+      "plant": 37.67,
+      "swing": 37.57,
+      "blackFall": 26.54
+    },
+    "maxHandWorldStep_deg": {
+      "w": 17.45,
+      "b": 18.58
+    },
+    "release": {
+      "time_s": 2.132,
+      "blackRightWrist_deg": 35.85
+    },
+    "elbowImpacts": [
+      {
+        "time_s": 3.715,
+        "actor": "b",
+        "rightElbow_deg": 96.49,
+        "rightWrist_deg": 30.82,
+        "rightElbowWorld_m": [
+          -0.4701,
+          1.2471,
+          -0.1642
+        ]
+      },
+      {
+        "time_s": 4.345,
+        "actor": "b",
+        "rightElbow_deg": 94.24,
+        "rightWrist_deg": 30.82,
+        "rightElbowWorld_m": [
+          -0.5997,
+          1.1424,
+          -0.0873
+        ]
+      }
+    ],
+    "poseAt6_50s_deg": {
+      "w_left": {
+        "elbow": 126.15,
+        "roll": 27.12,
+        "wrist": 37.04,
+        "knee": 36.22,
+        "ankle": -0.34,
+        "elevation": 24.42
+      },
+      "w_right": {
+        "elbow": 79.91,
+        "roll": 13.09,
+        "wrist": 34.9,
+        "knee": 48.05,
+        "ankle": 31.73,
+        "elevation": 36.81
+      },
+      "b_left": {
+        "elbow": 13.17,
+        "roll": -64.18,
+        "wrist": 24.26,
+        "knee": 2.92,
+        "ankle": -13.55,
+        "elevation": 47.96
+      },
+      "b_right": {
+        "elbow": 120.02,
+        "roll": 0,
+        "wrist": 0,
+        "knee": 25.01,
+        "ankle": 22.97,
+        "elevation": 37.8
+      }
+    }
+  }
+}

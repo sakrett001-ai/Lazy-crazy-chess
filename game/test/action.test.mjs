@@ -71,6 +71,14 @@ test('world-space head motion and planted boot and hoof drift in duels',t=>{
     const d=prev?q.clone().multiply(prev.q.clone().invert()):null;
     if(d)maxSpeed=Math.max(maxSpeed,d.angleTo(new Quaternion())*deg*fps);
     if(prev?.d)maxAccel=Math.max(maxAccel,d.angleTo(prev.d)*deg*fps**2);
+    if(f.type==='r'){
+     const pivots=f.support.map(foot=>foot.plant?f.root.localToWorld(foot.pivot.clone()):null);
+     pivots.forEach((p,i)=>{
+      if(p&&prev?.pivots[i])maxSlip=Math.max(maxSlip,p.distanceTo(prev.pivots[i])*cm);
+     });
+     last.set(f,{d,q,pivots});
+     continue;
+    }
     const plant=Math.floor(time/.145);
     const feet=f.type==='n'?(plant%2?['horseFRHoof','horseBLHoof']:['horseFLHoof','horseBRHoof']):
       [plant%2?'rightFoot':'leftFoot'];
