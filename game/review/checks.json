@@ -1,9 +1,9 @@
 {
   "ok": true,
-  "pass_count": 110,
-  "suites": 19,
-  "bytes": 902541,
-  "gzip_bytes": 277941,
+  "pass_count": 114,
+  "suites": 22,
+  "bytes": 908740,
+  "gzip_bytes": 280604,
   "cap": 1500000,
   "missing": [],
   "linked": [],

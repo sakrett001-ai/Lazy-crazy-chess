@@ -76,7 +76,8 @@ export function catchPlan(walk,side,beat,next,reading,track){
    step.swing[i]=arc;
    step.toeOff[i]=roll;
   }
-  const weight=at(d,.116,.225)*(1-at(d,span-.34,span-.06));
+  step.shift=.40*(step.swing[1]-step.swing[0]);
+  const weight=(long?at(d,.006,.074):at(d,.018,.175))*(1-at(d,span-.34,span-.06));
   return weight*(.014+.021*need);
  }
  function marker(t,margin){

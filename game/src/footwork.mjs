@@ -124,6 +124,7 @@ export function planSteps(path,side,S,beats,track,final){
  function sample(t){
   t=Math.min(t,finish);
   const centre=local(t),marks=[],swing=[],toeOff=[];
+  let shift=0;
   let phase=0;
   for(let j=0;j<cuts.length-1;j++){
    if(t<cuts[j])break;
@@ -139,9 +140,18 @@ export function planSteps(path,side,S,beats,track,final){
    }
    const u=p===q?0:clamp((t-q.a)/(q.b-q.a)),k=transferProgress(u,q.rapid||0);
    const arc=sin(PI*u)**2;
+   // The hip starts to load the supporting leg before the shoe lifts.
+   // Reach maximal shift in the first half of a long transfer, unload
+   // gradually before touchdown. Brief shuffles use a fraction of the shift.
+   for(const anchor of foot){
+    if(anchor.a<0||t<anchor.a-.08||t>anchor.b+.055)continue;
+    const duration=anchor.b-anchor.a;
+    const u=clamp((t-anchor.a+.08)/(duration+.135));
+    shift+=(swing.length?1:-1)*sin(PI*u)**2*smooth((duration-.06)/.203);
+   }
    swing.push(arc);
    toeOff.push((q.z-p.z>0?.22:.11)*sin(2*PI*u)*arc);
-   marks.push([mix(p.x,q.x,k)-centre[0],arc*Math.min(.094,.038+q.distance*.13),mix(p.z,q.z,k)-centre[1]]);
+   marks.push([mix(p.x,q.x,k)-centre[0],arc*Math.min(.061,.021+q.distance*.085),mix(p.z,q.z,k)-centre[1]]);
   }
   // Load the supporting side before the moving shoe clears the ground.
   let free=1;
@@ -149,7 +159,7 @@ export function planSteps(path,side,S,beats,track,final){
    const d=Math.max(0,beat.at-t,t-beat.at-(beat.duration||0));
    free=Math.min(free,smooth((d-.08)/.21));
   }
-  return {phase,marks,swing,toeOff,free};
+  return {phase,marks,swing,toeOff,free,shift:shift*free};
  }
  sample.events=events;
  sample.legs=legs;
@@ -204,7 +214,7 @@ export function plantLegs(f,rig,step,kneel,collapse){
  const shoe=pads[f.hd?f.color:'sd'];
  const live=1-collapse;
  const transfer=(swing[1]-swing[0])*live;
- const lateral=.044*transfer,advance=.029*(marks[0][2]+marks[1][2])*live;
+ const lateral=.0335*(step.shift??transfer)*live,advance=.029*(marks[0][2]+marks[1][2])*live;
  for(let i=0;i<2;i++){
   const b=feet[i];
   b.leg.position.x=b.x+lateral;

@@ -2,6 +2,7 @@
 
 From game/ after npm ci and npm run build, install playwright and its Chromium.
 Use --hd for detailed suits. Optional --skeleton records the black rook analysis.
+--combat matches the new close combat edit, camera and sound.
 --recovery slows both shield responses and shows the dynamic margin from above.
 --balance cuts between the overhead brace view, the side inspection and the clean finish.
 The output folder is a resumable cache for ONE edition, size and camera cut.
@@ -191,7 +192,7 @@ def soundtrack(args):
     with sync_playwright() as pw:
         browser = chrome(pw, args)
         page = browser.new_page(offline=True)
-        pcm = page.evaluate("""async ({source,cues,count,rate}) => {
+        pcm = page.evaluate("""async ({source,cues,count,rate,combat}) => {
             let seed=37031, clock=0, ctx;
             Math.random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
             window.AudioContext=class extends OfflineAudioContext {
@@ -204,7 +205,7 @@ def soundtrack(args):
             sound.unlock();
             for(const [time,kind,power,pan] of cues){
                 clock=time;
-                sound.play(kind,power,pan);
+                (combat?sound.combat:sound.play)(kind,power,pan);
             }
             const mix=await ctx.startRendering(), pcm=new Int16Array(mix.length*2);
             for(let c=0;c<2;c++){
@@ -217,7 +218,7 @@ def soundtrack(args):
                 out+=btoa(String.fromCharCode(...bytes.subarray(i,i+24576)));
             return out;
         }""", {'source': (ROOT / 'src/sound.mjs').read_text(encoding='utf-8'),
-               'cues': cues, 'count': count, 'rate': RATE})
+               'cues': cues, 'combat': args.combat, 'count': count, 'rate': RATE})
         browser.close()
     raw = base64.b64decode(pcm, validate=True)
     if len(raw) != count*4 or not any(raw):
@@ -260,6 +261,7 @@ def main():
     p.add_argument('--hd', action='store_true', help='Require the high-detail models')
     cut = p.add_mutually_exclusive_group()
     cut.add_argument('--skeleton', action='store_true')
+    cut.add_argument('--combat', action='store_true')
     cut.add_argument('--balance', action='store_true')
     cut.add_argument('--recovery', action='store_true')
     p.add_argument('--gpu', action='store_true', help='Use default hardware acceleration instead of SwiftShader')
@@ -269,6 +271,10 @@ def main():
     p.add_argument('--output', type=Path)
     p.add_argument('--encode-only', action='store_true')
     args = p.parse_args()
+    if args.combat:
+        TICKS[:] = json.loads(subprocess.check_output(['node', '--input-type=module', '-e',
+            "import {battleTicks} from './src/combat-clock.mjs';" +
+            f"console.log(JSON.stringify(battleTicks({DURATION},{FPS})))"], cwd=ROOT))
     if args.recovery:
         TICKS[:] = schedule(True)
     if args.frames is None:
@@ -287,7 +293,7 @@ def main():
     args.work.mkdir(exist_ok=True, parents=True)
     manifest = args.work / 'take.json'
     record = {'html_sha256': sha256(args.html.read_bytes()).hexdigest(), 'width': args.width,
-              'hd': args.hd, 'skeleton': args.skeleton, 'balance': args.balance, 'recovery': args.recovery, 'gpu': args.gpu, 'fps': FPS, 'ticks': TICKS, 'duration': DURATION}
+              'hd': args.hd, 'combat': args.combat, 'skeleton': args.skeleton, 'balance': args.balance, 'recovery': args.recovery, 'gpu': args.gpu, 'fps': FPS, 'ticks': TICKS, 'duration': DURATION}
     if manifest.exists():
         if json.loads(manifest.read_text()) != record:
             p.error('Changed build or options. Use a new --work directory.')

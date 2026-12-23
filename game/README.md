@@ -1,6 +1,12 @@
-# Живые шахматы · 0.10
+# Живые шахматы · 0.11
 
-**[Скачать Living-Chess-HD.html](https://github.com/sakrett001-ai/Lazy-crazy-chess/raw/refs/heads/main/game/Living-Chess-HD.html)** · [Шаг после удара, 14,7 с](https://github.com/sakrett001-ai/Lazy-crazy-chess/raw/refs/heads/main/game/review/Rooks-Recovery.mp4) · [Опора и шаг, 12,4 с](https://github.com/sakrett001-ai/Lazy-crazy-chess/raw/refs/heads/main/game/review/Rooks-Balance.mp4) · [Скелет в версии 0.8](https://github.com/sakrett001-ai/Lazy-crazy-chess/raw/refs/heads/main/game/review/Rooks-Skeleton.mp4) · [Бой ладей 0.7](https://github.com/sakrett001-ai/Lazy-crazy-chess/raw/refs/heads/main/game/review/Rooks-HD.mp4) · [Лёгкая версия](https://github.com/sakrett001-ai/Lazy-crazy-chess/raw/refs/heads/main/game/Living-Chess.html)
+**[Скачать Living-Chess-HD.html](https://raw.githubusercontent.com/sakrett001-ai/Lazy-crazy-chess/rook-weight-011/game/Living-Chess-HD.html)** · [Новый бой, 9,2 с](https://raw.githubusercontent.com/sakrett001-ai/Lazy-crazy-chess/rook-weight-011/game/review/Rooks-Iron.mp4) · [Шаг после удара, 14,7 с](https://github.com/sakrett001-ai/Lazy-crazy-chess/raw/refs/heads/main/game/review/Rooks-Recovery.mp4) · [Опора и шаг, 12,4 с](https://github.com/sakrett001-ai/Lazy-crazy-chess/raw/refs/heads/main/game/review/Rooks-Balance.mp4) · [Скелет в версии 0.8](https://github.com/sakrett001-ai/Lazy-crazy-chess/raw/refs/heads/main/game/review/Rooks-Skeleton.mp4) · [Бой ладей 0.7](https://github.com/sakrett001-ai/Lazy-crazy-chess/raw/refs/heads/main/game/review/Rooks-HD.mp4) · [Лёгкая версия](https://raw.githubusercontent.com/sakrett001-ai/Lazy-crazy-chess/rook-weight-011/game/Living-Chess.html)
+
+**Пробная версия 0.11.** Откройте **«Поединки» → «Рукопашная»**. Обратите внимание на первый таран, положение щита между ударами локтем и замах белой после выхода из захвата. Для просмотра с новой камерой разверните телефон горизонтально.
+
+[![Бой ладей без разметки](review/iron.jpg)](https://raw.githubusercontent.com/sakrett001-ai/Lazy-crazy-chess/rook-weight-011/game/review/Rooks-Iron.mp4)
+
+[Что изменилось в движении](docs/WEIGHT.md) · [Пять версий в сравнении](review/weight-report.json)
 
 **Версия 0.10 · «Поединки» → «Шаг после удара»**. Бой откроется на ответном таране. Следите за чёрной ладьёй. Золотая точка показывает центр масс на доске, розовый ромб учитывает скорость бойца. Кнопка «С коррекцией» переключает два варианта отступления без перемотки. Через полсекунды после удара особенно хорошо видно, успела ли ладья затормозить.
 
@@ -22,7 +28,7 @@
 
 Детальные модели и новые ограничения движения работают у белой и чёрной ладей. Для остальных пяти типов фигур сохранены прежние игровые модели. На доске движок по-прежнему использует лёгкую геометрию.
 
-Для игры без сети скачайте **Living-Chess-HD.html** (4,75 МБ). В эту сборку входят обе ладьи. **Living-Chess.html** (903 КБ) при открытии с диска использует упрощённые модели. Если разместить лёгкую версию на сервере вместе с `assets/rooks.bin.gz`, браузер запросит пакет (2,88 МБ) при первом осмотре ладьи или поединке с ней. При ошибке загрузки бой продолжится в SD. Нажмите «↻ HD» для повторной попытки.
+Для игры без сети скачайте **Living-Chess-HD.html** (4,75 МБ). В эту сборку входят обе ладьи. **Living-Chess.html** (909 КБ) при открытии с диска использует упрощённые модели. Если разместить лёгкую версию на сервере вместе с `assets/rooks.bin.gz`, браузер запросит пакет (2,88 МБ) при первом осмотре ладьи или поединке с ней. При ошибке загрузки бой продолжится в SD. Нажмите «↻ HD» для повторной попытки.
 
 Откройте загруженный файл в современном браузере с WebGL 2. На телефоне для боя удобнее горизонтальное положение. Без WebGL можно сыграть партию на плоской доске. Для распаковки моделей HD нужна поддержка DecompressionStream.
 
@@ -141,6 +147,7 @@ python scripts/compare.py --output Rooks-Comparison.png
 Для записи из автономной сборки установите Playwright, Chromium, FFmpeg и ffprobe. Пустой каталог `shots` станет кешем одного набора кадров.
 
 ```sh
+python scripts/record.py --hd --combat --work shots-iron --jobs 2 --output iron.mp4
 python scripts/record.py --hd --recovery --work shots-recovery --jobs 2 --output recovery.mp4
 python scripts/record.py --hd --balance --work shots-balance --jobs 2 --output balance.mp4
 python scripts/record.py --hd --work shots --jobs 2 --output rooks.mp4
@@ -164,7 +171,7 @@ python scripts/record.py --hd --skeleton --work shots-rig --jobs 2 --output rook
 
 ## Проверки и границы
 
-Все 110 тестов Node.js прошли. В [тестах молота](test/hammer.test.mjs) проверены передача положения и ориентации при срыве, перемотка, независимость от падающей ладьи, гравитация и сохранение энергии до первого касания. Уменьшение шага вдвое изменило время первого касания на 0,347 мс. За 18 мс перед срывом и 120 мс после него при семи настройках хвата проверены 3 779 132 положения вершин перчатки. Минимальный радиальный зазор до модели рукояти составил 0,147 мм. Эта выборка не исключает пересечений между замерами и на других деталях доспехов.
+Все 114 тестов Node.js прошли. В [тестах молота](test/hammer.test.mjs) проверены передача положения и ориентации при срыве, перемотка, независимость от падающей ладьи, гравитация и сохранение энергии до первого касания. Уменьшение шага вдвое изменило время первого касания на 0,347 мс. За 18 мс перед срывом и 120 мс после него при семи настройках хвата проверены 3 779 132 положения вершин перчатки. Минимальный радиальный зазор до модели рукояти составил 0,147 мм. Эта выборка не исключает пересечений между замерами и на других деталях доспехов.
 
 [Проверка в Chromium 143](review/browser.txt) выполнена с отключённой сетью, в том числе с имитацией сенсорного экрана 360 × 640 и без WebGL. Для серверной сборки дополнительно проверяется загрузка пакета с локального сервера. Быстродействие на физическом телефоне не измерялось.
 

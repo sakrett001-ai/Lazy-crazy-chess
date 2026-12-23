@@ -442,6 +442,31 @@ function bracePlate(f,target,side,w,other){
  hand.quaternion.slerp(fore.getWorldQuaternion(new Quaternion()).invert().multiply(facing),w);
 }
 function insideFight(t,A,B,beats,release,finish){
+ // Let the waiting rook receive behind the shield with a low hammer.
+ // Do not have two identical mirrored weapon poses before the charge.
+ // Keep the chin down on entry. A short, delayed head reaction is
+ // separate from the shoulder recoil and returns to the tracked gaze.
+ const tuck=1-ease(t,beats[0].at-.09,beats[0].at+.18);
+ A.joints.head.rotateX(.086*tuck);
+ B.joints.head.rotateX(.055*tuck);
+ for(const hit of beats){
+  const dt=t-hit.at;
+  if(dt<-.21||dt>.55)continue;
+  const actor=hit.side>0?A:B,victim=hit.side>0?B:A;
+  const heavy=hit.kind==='finish',armoured=hit.kind==='shield'||hit.kind==='drive';
+  const snap=pulse(dt,.009,heavy?.223:.185,heavy?.54:.404);
+  actor.joints.head.rotateX(.083*pulse(dt,-.203,-.034,.132));
+  victim.joints.head.rotateX(-(armoured?.042:heavy?.216:.112)*snap);
+  victim.joints.head.rotateY((hit.rising?-.068:.053)*snap);
+  victim.joints.head.rotateZ((hit.rising?.069:-.047)*snap);
+ }
+ const ready=1-ease(t,beats[0].at+.07,beats[0].at+.50);
+ if(ready){
+  const arm=B.joints;
+  rotateTo(arm.rightFore,world(arm.weapon).sub(world(arm.rightFore)),V(-.84,-.50,-.22),ready);
+  rotateTo(arm.weapon,V(0,1,0).applyQuaternion(arm.weapon.getWorldQuaternion(new Quaternion())),
+   V(-.94,.285,-.18),ready);
+ }
  if(t<release+.39)return;
  const j=B.joints;
  const ram=beats.find(e=>e.brawl),press=beats.find(e=>e.kind==='drive');
@@ -459,30 +484,51 @@ function insideFight(t,A,B,beats,release,finish){
   setFingers(B,[.90,.94,.98,.98,.98].map(n=>n*fight));
  }
  // Keep the other rook's long weapon outside the clinch.
- const guard=ease(t,release+.37,ram.at-.07)*(1-ease(t,press.at+press.duration,press.at+press.duration+.49));
+ const guard=ease(t,release+.28,ram.at-.125)*(1-ease(t,finish-.58,finish-.284));
  if(guard){
   const arm=A.joints,axis=world(arm.rightFore);
-  rotateTo(arm.rightFore,world(arm.weapon).sub(axis),V(-.15,.25,.85),guard);
+  // Keep the haft under the cheek line. Draw it back during the
+  // shield counter so the cutting edge never hides the eyes.
+  const gather=ease(t,press.at+.49,press.at+1.29);
+  const carry=ease(t,finish-.812,finish-.336);
+  rotateTo(arm.rightFore,world(arm.weapon).sub(axis),V(-.34+.50*carry,-.39+.32*gather+.76*carry,.85-.39*carry),guard);
   const hold=arm.weapon;
-  rotateTo(hold,V(0,1,0).applyQuaternion(hold.getWorldQuaternion(new Quaternion())),V(-.76,.63,.11),guard);
+  rotateTo(hold,V(0,1,0).applyQuaternion(hold.getWorldQuaternion(new Quaternion())),V(-.823+.47*carry,.44-.07*gather+.62*carry,.19-.46*carry),guard);
+ }
+ // Let the head of the hammer sink under its weight on the follow-through.
+ const spent=ease(t,finish+.105,finish+.74);
+ if(spent){
+  const arm=A.joints;
+  rotateTo(arm.rightFore,world(arm.weapon).sub(world(arm.rightFore)),V(.772,-.57,.055),spent);
+  rotateTo(arm.weapon,V(0,1,0).applyQuaternion(arm.weapon.getWorldQuaternion(new Quaternion())),
+   V(.91,-.32,.08),spent);
  }
  // The first ram knocks the target's shield wide. Keep it pinned out
  // on that flank between the two short blows instead of resetting to guard.
  const counterTime=press.at+press.duration;
- const flanked=ease(t,counterTime+.17,counterTime+.404)*(1-ease(t,finish+.055,finish+.32));
- if(flanked){
-  rotateTo(j.leftArm,world(j.leftFore).sub(world(j.leftArm)),V(.38,-.63,.75),flanked);
-  rotateTo(j.leftFore,world(j.guard).sub(world(j.leftFore)),V(.51,-.43,.77),flanked);
+ const flanked=ease(t,counterTime+.105,counterTime+.525)*(1-ease(t,finish+.055,finish+.32));
+ // Keep the off-arm elbow drawn back through the pair of strikes. Returning
+ // the plate to a frontal guard between them leaves no time to retract it.
+ const closeGuard=ease(t,ram.at+.19,ram.at+.68)*(1-ease(t,press.at-.69,press.at-.285));
+ if(closeGuard){
+  rotateTo(j.leftArm,world(j.leftFore).sub(world(j.leftArm)),V(.47,-.83,.38),closeGuard);
+  rotateTo(j.leftFore,world(j.guard).sub(world(j.leftFore)),V(-.42,-.07,.94),closeGuard);
   j.guard.quaternion.slerp(j.leftFore.getWorldQuaternion(new Quaternion()).invert()
-   .multiply(qrot(.12,.29,-.22)),flanked);
+   .multiply(qrot(.11,-.54,-.19)),closeGuard);
  }
- const fend=ease(t,ram.at-.38,ram.at-.16)*(1-ease(t,press.at-.21,press.at-.03));
+ if(flanked){
+  rotateTo(j.leftArm,world(j.leftFore).sub(world(j.leftArm)),V(.27,-.84,.51),flanked);
+  rotateTo(j.leftFore,world(j.guard).sub(world(j.leftFore)),V(.53,-.25,.72),flanked);
+  j.guard.quaternion.slerp(j.leftFore.getWorldQuaternion(new Quaternion()).invert()
+   .multiply(qrot(.19,.48,-.31)),flanked);
+ }
+ const fend=ease(t,ram.at-.455,ram.at-.132)*(1-ease(t,press.at-.55,press.at-.18));
  if(fend){
   const left=A.joints;
-  rotateTo(left.leftArm,world(left.leftFore).sub(world(left.leftArm)),V(-.40,-.59,-.78),fend);
-  rotateTo(left.leftFore,world(left.guard).sub(world(left.leftFore)),V(-.48,-.66,-.44),fend);
+  rotateTo(left.leftArm,world(left.leftFore).sub(world(left.leftArm)),V(-.62,-.78,-.30),fend);
+  rotateTo(left.leftFore,world(left.guard).sub(world(left.leftFore)),V(.12,-.20,-.96),fend);
   left.guard.quaternion.slerp(left.leftFore.getWorldQuaternion(new Quaternion()).invert()
-   .multiply(qrot(.21,2.64,.13)),fend);
+   .multiply(qrot(.10,2.75,.13)),fend);
  }
  for(const e of beats){
   if(!e.brawl)continue;
@@ -512,7 +558,7 @@ function insideFight(t,A,B,beats,release,finish){
     j.torso.position.addScaledVector(normal,(w*mm+arc)/(1000*METRES));
    }
   }else if(e.kind==='drive'){
-   const w=ease(d,-.44,-.194)*(1-ease(d,e.duration+.165,e.duration+.413));
+   const w=ease(d,-.535,-.194)*(1-ease(d,e.duration+.105,e.duration+.405));
    if(!w)continue;
    const pt=pressPoint(A,B);
    const sep=.125*(1-ease(d,-.193,0)+ease(d,e.duration,e.duration+.165));
@@ -608,12 +654,36 @@ function perform(f,path,beats,side,t,final,steps,probe=false){
    o.tilt+=pulse(d,-.07,.16,.45)*(slip?.11:defended?-.052:-.15);
   }
  }
+ if(k==='r'&&beats.some(b=>b.brawl)){
+  // Stay behind the shield on the run. The loser sinks into a low
+  // guard before the first contact. Do not windmill both arms with gait.
+  const start=1-ease(t,beats[0].at-.37,beats[0].at-.075);
+  o.exert=(o.exert||0)+start*(loss?.124:.056);
+  o.dip=(o.dip||0)+start*(loss?.016:.011);
+  const wind=1-ease(t,beats[0].at-.48,beats[0].at-.2);
+  o.gait*=1-.52*wind;
+  if(!loss){
+   const rise=beats.find(e=>e.rising);
+   // Recoil into a crouch between attacks, keeping the strike poses.
+   if(rise){
+    const cover=pulse(t,rise.at-.55,rise.at-.31,rise.at-.095);
+    o.dip+=.043*cover;
+    o.exert+=.09*cover;
+   }
+   const rest=ease(t,final+.11,final+.48);
+   o.exert+=rest*(.165-.071*ease(t,final+.49,final+1.23));
+   o.turn+=.21*rest;
+  }
+ }
  if(k==='q')o.shot=beats.some(e=>e.style==='bolt'&&e.side===side&&t>=e.at-.64&&t<e.at+.37);
  if(k==='b'&&!loss&&t0>.24)o.turn+=.12*ease(t0,.24,.82);
  upper(f,o);
  const marks=step?.marks??stepTargets(path,t,side,S,legClock);
  for(let i=0;i<2;i++)for(let j=0;j<3;j++)marks[i][j]*=1-collapsed;
- const kneel=sink+(o.dip||0)+.019*guard+.065*o.duck+.046*o.stun+.027*o.hit+.02*o.load;
+ // Keep some knee travel in reserve during the approach. Without it
+ // the IK reach cap abruptly drops the hip whenever a stride extends.
+ const crouch=step&&o.run?step.free*gait*.026:0;
+ const kneel=sink+(o.dip||0)+.019*guard+Math.max(crouch,.065*o.duck+.046*o.stun+.027*o.hit+.02*o.load);
  if(loss&&collapsed>0&&k!=='n'){
   // Let the far knee buckle first. Offset heels as the back rests on
   // armour and the scabbard, so the boots descend with the shoulders.
@@ -808,7 +878,7 @@ export function duelPlan(a,b,distance=3,variant=0,gripLevel='heavy',squeeze=1,st
   shieldReaction(B,beats,-1,t);
   if(weapons.loss)insideFight(t,A,B,beats,weapons.release,final);
   for(const e of beats){
-   const d=t-e.at;if(d<-.43||d>.32||e.kind==='feint')continue;
+   const d=t-e.at;if(d<-.43||d>(e.kind==='ram'?.44:.32)||e.kind==='feint')continue;
    const actor=e.side===1?A:B,victim=e.side===1?B:A;
    if(e.kind==='elbow'||e.kind==='drive')continue;
    if(e.style==='bolt'){
@@ -820,9 +890,9 @@ export function duelPlan(a,b,distance=3,variant=0,gripLevel='heavy',squeeze=1,st
    const end=weapons.loss?.event===e?Math.max(.101,weapons.loss.load.releaseTime):.101;
    const weight=ease(d,-.24,-.011)*(1-ease(d,end,end+.199));
    if(e.kind==='ram'&&(e.riposte||e.brawl)){
-    const w=ease(d,-.255,-.066)*(1-ease(d,.184,.318));
+    const w=ease(d,-.36,-.066)*(1-ease(d,.111,.433));
     if(w){
-     const give=.131*(1-ease(d,-.124,-.002)+ease(d,.102,.225));
+     const give=.131*(1-ease(d,-.124,-.002)+ease(d,.102,.31));
      const target=p.add(V(-e.side*give,0,0));
      for(let i=0;i<4;i++){
       if(i)shieldReaction(actor,beats,e.side,t);

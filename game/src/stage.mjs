@@ -1,3 +1,4 @@
+import {combatCamera} from './combat-camera.mjs';
 import {balance} from './balance.mjs';
 import {inspectMotion} from './dynamic.mjs';
 import {paintSkeleton} from './skeleton-overlay.mjs';
@@ -275,10 +276,11 @@ export function stage(element){
   attach(A,fight);attach(B,fight);
   const d=coord(m.to).sub(coord(m.from));
   plan=duelPlan(A.type,B.type,Math.max(Math.abs(d.x),Math.abs(d.z)),variant,setting?.level,1,setting?.strength,setting?.recover??true);
+  plan.directed=!!plan.weapons.loss&&A.type==='r'&&B.type==='r'&&(!setting||!!setting.directed);
   poseTime=0;
   plan.sample(0,A,B);brawl=closeCombat(plan,A,B);return plan;
  }
- function frame(t,macro=false,orbit=null,overhead=false){
+ function frame(t,macro=false,orbit=null,overhead=false,analysis=false){
   function orbitAround(aim){
    if(!orbit||!(orbit.yaw||orbit.zoom))return;
    const delta=camera.position.clone().sub(aim);
@@ -324,6 +326,13 @@ export function stage(element){
    const arc=-.26, pitch=.89, flat=distance*Math.cos(pitch);
    camera.position.copy(aim).add(V(flat*Math.sin(arc),distance*Math.sin(pitch),flat*Math.cos(arc)));
    camera.lookAt(aim);orbitAround(aim);cinematic();return;
+  }
+  if(plan.directed&&brawl&&!analysis&&aspect>1.18){
+   const shot=combatCamera(t,plan,aspect);
+   const focus=V(shot.x,shot.y,shot.z);
+   camera.position.copy(focus).add(V(Math.sin(shot.yaw),shot.lift,Math.cos(shot.yaw)).multiplyScalar(shot.distance));
+   camera.lookAt(focus);
+   orbitAround(focus);cinematic();return;
   }
   const s=Math.max(1.6,span+1.67+bound(df*2)*.81);
   let distance=air*1.12+Math.max(s*(aspect<.78?1.64:1.86)/aspect,3.28+(A.type==='n'||B.type==='n'?.45:0)+.34*Math.cos(t*1.6)-.29*fade);

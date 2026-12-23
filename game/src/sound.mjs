@@ -39,10 +39,13 @@ function enable(on){
   if(!enabled)stop();
 }
 
-function play(kind,power=1,pan=0){
+// Both mixes share the output limiter, stop/mute handling and cue clock.
+function play(kind,power=1,pan=0){emit(kind,power,pan,false)}
+function combat(kind,power=1,pan=0){emit(kind,power,pan,true)}
+function emit(kind,power,pan,close){
   if(!enabled||!master||ctx.state==='closed'||!Number.isFinite(power)||power<=0)return;
   const t=ctx.currentTime+.006,out=ctx.createGain();
-  out.gain.value=clamp(power,0,1.45);
+  out.gain.value=clamp(power,0,1.45)*(close?1.48:1);
   const bus={out,sources:new Set()};
   if(pan&&Number.isFinite(pan)&&ctx.createStereoPanner){
     const pos=ctx.createStereoPanner();
@@ -90,6 +93,7 @@ function play(kind,power=1,pan=0){
       note(hz,hz*.986,tail*decay,gain,.004);
     }
   }
+  if(close&&armour(kind,power,tune,note))return;
   switch(kind){
     case 'start':
       for(const [dt,g] of [[0,.70],[.31,.36],[.47,.44],[.63,.73],[.94,.31],[1.25,.48]])
@@ -146,4 +150,97 @@ function play(kind,power=1,pan=0){
     default:out.disconnect();
   }
 }
-export const sound={unlock,enable,play,stop};
+
+// Close perspective for armoured rooks. Short noisy impacts, a much
+// quieter set of inharmonic modes, then a floor reflection. No samples
+// or timers: offline capture schedules the same layers on the audio clock.
+function armour(kind,power,tune,note){
+  const grain=(hz,end,len,gain,delay=0,rise=.002)=>
+    note(hz*tune,end*tune,len,gain,delay,'air',rise);
+  function body(gain,delay=0){
+    // Fast attack on wood/leather and short low-mid cavity resonance.
+    // Little pitch bend: the initial crack comes from the noise band.
+    grain(1410,370,.092,.62*gain,delay,.001);
+    grain(397,159,.24,1.05*gain,delay+.003);
+    note(109*tune,87,.27,.41*gain,delay+.004,'sine',.003);
+    note(185*tune,169,.15,.19*gain,delay+.007,'triangle',.002);
+    grain(524,218,.28,.27*gain,delay+.044,.011);
+  }
+  function rim(root,gain,tail,delay=0){
+    grain(5200,2350,.061,.65*gain,delay,.001);
+    grain(2400,780,.14,.37*gain,delay+.006);
+    for(const [ratio,level,life] of [[1,.16,.72],[1.41,.09,1],[2.69,.089,.64],[4.14,.05,.47],[6.39,.042,.38]]){
+      const f=root*tune*ratio;
+      note(f,f*.999,tail*life,gain*level,delay+.002,'sine',.001);
+    }
+  }
+  switch(kind){
+    case 'start':
+      // A bracer settles and the first foot scuffs the board.
+      grain(420,145,.52,.64,0,.082);
+      grain(1970,610,.30,.21,.022,.046);
+      grain(4700,930,.14,.14,.133);
+      grain(3620,1720,.12,.11,.171);
+      break;
+    case 'step':
+      // The step cues already carry speed-dependent power.
+      grain(670,212,.15,1.31);
+      note(114*tune,94,.155,.37,0,'sine',.002);
+      grain(2060,571,.11,.57,.011);
+      grain(5070,1960,.09,.20,.034+.015*Math.random());
+      break;
+    case 'swing':case 'feint':case 'dodge':
+      grain(318,588,.27,.89,0,.129);
+      grain(1220,435,.20,.44,.049,.083);
+      grain(2460,980,.16,.15,.025,.029);
+      break;
+    case 'shield':case 'parry':
+      body(.99);rim(429,.91,.52);
+      grain(2100,495,.15,.37,.043);
+      break;
+    case 'loose':
+      // A fast rub as the shaft leaves the gauntlet, ending in a loose clack.
+      grain(890,2870,.24,.33,0,.039);
+      grain(3350,1480,.085,.28,.059);
+      rim(843,.32,.21,.093);
+      break;
+    case 'clang':{
+      // A dropped hammer can tick the tiles several times. Spend the
+      // long resonance only on its first hard contact.
+      const k=Math.min(1,power);
+      body(.26*k);rim(568,.32+.32*k,.13+.51*k);
+      break;
+    }
+    case 'ram':
+      body(.91);rim(302,.51,.31,.006);
+      grain(3200,471,.23,.34,.037);
+      grain(180,94,.39,.71,.068,.026);
+      break;
+    case 'elbow':case 'body':
+      body(.89);
+      grain(2870,765,.076,.38);
+      note(446*tune,428,.101,.13,.003,'sine',.002);
+      break;
+    case 'drive':
+      body(.72);rim(269,.32,.29,.004);
+      for(const [at,f,g] of [[.016,991,.48],[.165,1610,.34],[.382,1340,.42],[.494,821,.31]]){
+        grain(f,373,.26,g,at,.055);
+        grain(295,158,.29,1.31*g,at,.046);
+        grain(3600,1060,.136,.43*g,at+.041,.024);
+      }
+      break;
+    case 'finish':
+      body(1.12);rim(369,.87,.84);
+      note(70,57,.53,.32,.012,'sine',.012);
+      grain(2210,245,.43,.22,.081,.022);
+      break;
+    case 'fall':
+      body(1.18);rim(253,.60,.30,.024);
+      body(.63,.117);grain(1850,330,.50,.39,.132,.047);
+      grain(3240,800,.126,.25,.243);
+      break;
+    default:return false;
+  }
+  return true;
+}
+export const sound={unlock,enable,play,combat,stop};
