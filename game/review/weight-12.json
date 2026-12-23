@@ -1,0 +1,48 @@
+{
+  "hz": 120,
+  "scene": "HD a4xf4, white first. Simulation time, default grip, variant 1.",
+  "columns": [
+    "white",
+    "black"
+  ],
+  "measurements": {
+    "lateralPath_m": "Sum of absolute board Z displacements of the midpoint of the hips, from start to final contact.",
+    "peakVerticalSpeed_m_s": "Same landmark. White before first hit. Black from the second hit to the first ram.",
+    "peakShieldSpeedAfterRam_m_s": "World speed of shield node, first 425 ms after own shield strike.",
+    "blackShieldPathBetweenElbows_m": "World path of shield node between the two elbow contacts."
+  },
+  "versions": [
+    {
+      "version": "0.11.0",
+      "lateralPath_m": [
+        1.30947,
+        1.30497
+      ],
+      "peakVerticalSpeed_m_s": [
+        0.2381,
+        0.85471
+      ],
+      "peakShieldSpeedAfterRam_m_s": [
+        7.56685,
+        7.23084
+      ],
+      "blackShieldPathBetweenElbows_m": 1.03981
+    },
+    {
+      "version": "0.12.0",
+      "lateralPath_m": [
+        1.58021,
+        1.12914
+      ],
+      "peakVerticalSpeed_m_s": [
+        0.67549,
+        0.85471
+      ],
+      "peakShieldSpeedAfterRam_m_s": [
+        7.68079,
+        7.23276
+      ],
+      "blackShieldPathBetweenElbows_m": 1.02065
+    }
+  ]
+}

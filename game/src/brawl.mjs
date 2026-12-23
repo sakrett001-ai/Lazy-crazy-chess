@@ -54,7 +54,7 @@ export function insideSteps(path,side,e){
    put(.335,-.821,.051,-.031,.03);
   }
  }else if(e.kind==='drive'){
-  put(-.247,-.82,.29,-.054,.036);
+  put(-.247,-.82,.235,-.054,.036);
   put(0,-.737,.185,-.051,.031);
   put(e.duration,-.737-drive.travel,.185-drive.travel,-.051,.031,true);
  }else if(e.riposte){

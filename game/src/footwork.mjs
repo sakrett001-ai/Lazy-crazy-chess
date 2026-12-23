@@ -22,9 +22,22 @@ export function transferProgress(u,rapid){
 // around rapid travel. Force double support on the authored hit frames.
 export function planSteps(path,side,S,beats,track,final){
  const cuts=[0],events=[],legs=[[],[]],swings=[[],[]];
+ const close=beats.some(b=>b.brawl);
+ const strides=path[0].strides||0,impact=beats[0].at;
+ // Normalized end of each transfer, including a short two-foot brace.
+ const driveCuts=[null,null,[.52,1],[.360,.679,1],[.290,.511,.752,1]][strides];
+ const forward=localTime=>track(path,localTime)[0];
+ const lead=strides%2?-1:1;
  const local=t=>{const [x,z]=track(path,t);return [-side*z,side*x]};
  const finish=side===1?final+1.20:final+.10;
  for(const end of [...beats.map(b=>b.at),finish]){
+  if(strides&&end===impact){
+   for(let n=0;n<strides;n++){
+    swings[(strides-1-n)%2].push(n);
+    cuts.push(impact*driveCuts[n]);
+   }
+   continue;
+  }
   const start=cuts.at(-1),n=Math.ceil((end-start)*120),dt=(end-start)/n;
   const costs=[0];let p=local(start);
   for(let k=1;k<=n;k++){
@@ -37,7 +50,21 @@ export function planSteps(path,side,S,beats,track,final){
   const first=early>0?1:0,last=late>0?0:1;
   let count=Math.max((end-start)>.25?2:1,Math.min(Math.floor((end-start)/.209),Math.round(costs[n])));
   if(end-start>.59&&(first+count-1)%2!==last)count+=(count-1<2||end-start>(count+1)*.198)?1:-1;
-  for(let j=0;j<count;j++)swings[(first+j)%2].push(cuts.length-1+j);
+  // The clinch has its own stepping rhythm. Keep the original upper-body
+  // clock through the disarm. Each skipped slot holds the last world anchor.
+  const incoming=beats.find(b=>b.at===end);
+  if(close&&side>0&&(incoming?.kind==='finish'||incoming?.kind==='ram'&&incoming.brawl))count=2;
+  for(let j=0;j<count;j++){
+   if(close){
+    // Brace through the charge and pivot the second elbow on a fixed base.
+    if(side<0&&(incoming===beats[0]||incoming?.rising))continue;
+    // A single transfer per foot recovers guard before the next attack.
+    if(incoming===beats[1]&&j===(side>0?count-1:0))continue;
+    if(side<0&&incoming?.kind==='drive'&&j===count-1)continue;
+    if(side>0&&end===finish)continue;
+   }
+   swings[(first+j)%2].push(cuts.length-1+j);
+  }
   for(let j=1;j<count;j++){
    const target=j*costs[n]/count;
    const k=costs.findIndex(c=>c>=target);
@@ -47,6 +74,7 @@ export function planSteps(path,side,S,beats,track,final){
  }
  const slot=i=>{
   const a=cuts[i],d=cuts[i+1]-a;
+  if(i<strides)return {a:a+(i?.021:.105),b:cuts[i+1]-(i===strides-1?.072:.017)};
   return {a:a+Math.min(.048,d*.15),b:a+d-Math.min(.054,d*.16)};
  };
  // Centre the anchor in the supporting interval. A still foot keeps its
@@ -67,9 +95,16 @@ export function planSteps(path,side,S,beats,track,final){
     x=sx+sign*.066*S;
     z=sz+(sign*.116+(strike?.kind==='elbow'?.033:strike?.side===side?.036:.016))*S;
    }
+   if(strides&&j<strides){
+    // Aim the intermediate plants between the initial toe and the rear
+    // brace. A foot is never dragged forward to keep up with the hips.
+    const front=forward(0)+.116*S,brace=forward(impact)-(strides===2?.096:.129)*S;
+    if(j===-1)z=forward(0)+sign*lead*.116*S;
+    else z=j===strides-1?forward(impact)+.169*S:mix(front,brace,(j+1)/(strides-1));
+   }
    const prev=foot.at(-1),distance=prev?hypot(prev.x-x,prev.z-z):0;
    if(prev&&distance<(strike?.071:.110)&&hypot(prev.x-centre[0],prev.z-centre[1])<.203)continue;
-   foot.push({a,b,x,z,distance,mobility:j<0?.005:strike?.08:1});
+   foot.push({a,b,x,z,distance,launch:j>=0&&j<strides,mobility:j<0?.005:strike?.08:1});
 
   }
  }
@@ -83,7 +118,7 @@ export function planSteps(path,side,S,beats,track,final){
    for(let k=1;k<foot.length&&t>=foot[k].a;k++){
     q=foot[k];if(t>=q.b)p=q;
    }
-   const u=p===q?0:clamp((t-q.a)/(q.b-q.a)),k=ease(u);
+   const u=p===q?0:clamp((t-q.a)/(q.b-q.a)),k=q.launch?driveFoot(u):ease(u);
    const radius=.218+.087*sin(PI*u)**2;
    const weight=p.mobility*(1-k)**2+q.mobility*k*k;
    constraints.push({p,q,x:x+sign*.082*S,z,k,radius,r:(1-k)*p.mobility/weight,s:k*q.mobility/weight});
@@ -116,29 +151,50 @@ export function planSteps(path,side,S,beats,track,final){
    q.distance=hypot(p.x-q.x,p.z-q.z);
    // Use more of the available swing interval on explosive recoveries.
    // Move the start/end symmetrically to keep the midpoint unchanged.
-   const rapid=smooth((q.distance/(q.b-q.a)-1.65)/2.5);
+   const rapid=q.launch?0:smooth((q.distance/(q.b-q.a)-1.65)/2.5);
    q.a-=.016*rapid;q.b+=.016*rapid;q.rapid=rapid;
    events.push({kind:'step',side,at:q.b,x:side*q.z,y:.01,z:-side*q.x,power:.11+.1*clamp(q.distance/.45)});
   }
  }
+ // Let the thigh lead, folding the lower leg underneath it. Extend
+ // the boot only after the knee is travelling past the supporting leg.
+ function driveFoot(u){return transferProgress(u-.071*sin(PI*u),.91)}
+ function getDrive(t){
+  if(!strides||t>=impact)return;
+  const weight=1-smooth((t-impact+.21)/.20);
+  let turn=lead,settle=0;
+  for(let n=0;n<strides;n++){
+   const {a,b}=slot(n),s=lead*(n%2?-1:1);
+   turn-=2*s*smooth((t-a+.062)/(b-a+.002));
+   settle+=sin(PI*clamp((t-b+.084)/.21))**2;
+  }
+  const load=smooth(t/.164),thrust=load*(1-smooth((t-.154)/.193));
+  return {yaw:-.226*turn*weight,weight,lean:(.121*load+.05*thrust)*(1-smooth((t-impact+.48)/.29)),
+    sink:(.021*thrust+.012*settle)*weight};
+ }
  function sample(t){
   t=Math.min(t,finish);
   const centre=local(t),marks=[],swing=[],toeOff=[];
+  const drive=getDrive(t);
   let shift=0;
   let phase=0;
   for(let j=0;j<cuts.length-1;j++){
    if(t<cuts[j])break;
-   phase=.5*(j+clamp((t-cuts[j])/(cuts[j+1]-cuts[j])));
+   const offset=j<strides?Number(lead>0):strides%2;
+   phase=.5*(j+offset+clamp((t-cuts[j])/(cuts[j+1]-cuts[j])));
   }
   for(const foot of legs){
-   let p=foot[0],q=p;
+   let p=foot[0],q=p,heel=0;
    for(let i=1;i<foot.length;i++){
     const next=foot[i];
-    if(t<next.a)break;
+    if(t<next.a){
+     if(next.launch)heel=.31*smooth((t-next.a+.107)/.107);
+     break;
+    }
     q=next;
     if(t>=next.b)p=next;
    }
-   const u=p===q?0:clamp((t-q.a)/(q.b-q.a)),k=transferProgress(u,q.rapid||0);
+   const u=p===q?0:clamp((t-q.a)/(q.b-q.a)),k=q.launch?driveFoot(u):transferProgress(u,q.rapid||0);
    const arc=sin(PI*u)**2;
    // The hip starts to load the supporting leg before the shoe lifts.
    // Reach maximal shift in the first half of a long transfer, unload
@@ -150,8 +206,12 @@ export function planSteps(path,side,S,beats,track,final){
     shift+=(swing.length?1:-1)*sin(PI*u)**2*smooth((duration-.06)/.203);
    }
    swing.push(arc);
-   toeOff.push((q.z-p.z>0?.22:.11)*sin(2*PI*u)*arc);
-   marks.push([mix(p.x,q.x,k)-centre[0],arc*Math.min(.061,.021+q.distance*.085),mix(p.z,q.z,k)-centre[1]]);
+   if(p!==q&&q.launch){
+    heel=.31*(1-smooth((u-.19)/.51))+.148*sin(PI*clamp(u/.58))**2-.115*sin(PI*clamp((u-.61)/.39))**2;
+   }
+   toeOff.push(heel+(q.launch?0:(q.z-p.z>0?.22:.11)*sin(2*PI*u)*arc));
+   const lift=q.launch?.086*arc:arc*Math.min(.061,.021+q.distance*.085);
+   marks.push([mix(p.x,q.x,k)-centre[0],lift,mix(p.z,q.z,k)-centre[1]]);
   }
   // Load the supporting side before the moving shoe clears the ground.
   let free=1;
@@ -159,7 +219,7 @@ export function planSteps(path,side,S,beats,track,final){
    const d=Math.max(0,beat.at-t,t-beat.at-(beat.duration||0));
    free=Math.min(free,smooth((d-.08)/.21));
   }
-  return {phase,marks,swing,toeOff,free,shift:shift*free};
+  return {phase,marks,swing,toeOff,free,drive,shift:shift*free};
  }
  sample.events=events;
  sample.legs=legs;
@@ -218,7 +278,9 @@ export function plantLegs(f,rig,step,kneel,collapse){
  for(let i=0;i<2;i++){
   const b=feet[i];
   b.leg.position.x=b.x+lateral;
-  b.leg.position.z=advance+(i?-1:1)*.105*(marks[0][2]-marks[1][2])*live;
+  const follow=.105*(marks[0][2]-marks[1][2]);
+  const hip=step.drive?mix(follow,-.135*step.drive.yaw,step.drive.weight):follow;
+  b.leg.position.z=advance+(i?-1:1)*hip*live;
  }
  f.joints.torso.position.x=.65*lateral*free;
  f.joints.torso.position.z=advance*free;

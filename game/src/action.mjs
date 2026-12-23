@@ -1,6 +1,6 @@
 import {catchPlan} from './recovery.mjs';
 import {extrapolate} from './dynamic.mjs';
-import {planSteps,plantLegs} from './footwork.mjs';
+import {planSteps,plantLegs,transferProgress} from './footwork.mjs';
 import {articulate,watch,prepareGaze} from './axial.mjs';
 import {balance} from './balance.mjs';
 import {settleArms,minSpan} from './biomechanics.mjs';
@@ -256,7 +256,9 @@ function track(points,t){
  let i=1;
  while(i<points.length-1&&points[i].t<t)i++;
  const a=points[i-1],b=points[i];
- const u=b.press?drive.at(t-a.t).cells/drive.travel:ease(t,a.t,b.t);
+ // Drive the pelvis through the last stride. The generic quintic used to
+ // bleed almost all the forward speed before the leading boot arrived.
+ const u=a.strides?transferProgress(limit((t-a.t)/(b.t-a.t)),1):b.press?drive.at(t-a.t).cells/drive.travel:ease(t,a.t,b.t);
  return [mix(a.x,b.x,u),mix(a.z,b.z,u)];
 }
 function stepTargets(path,t,direction,S,speed){
@@ -290,6 +292,11 @@ function placement(side,k,a,b,beats,distance,variant){
  });
  const start=raw[0],first=Math.min(1.72,.82+.13*distance);
  const path=[{x:side===1?-first:Math.max(.69,start.x+.10),z:side*.07,t:0}];
+ if(side>0&&beats.some(e=>e.brawl)){
+  // Hands stay in their authored guard. Choose the starting foot so the
+  // last step puts the shield side forward at every board distance.
+  path[0].strides=distance<=3?2:distance<=5?3:4;
+ }
  for(let i=0;i<raw.length;i++){
   const p=raw[i],e=beats[i],prior=raw[i-1];
   if(insideSteps(path,side,e)){
@@ -308,6 +315,9 @@ function placement(side,k,a,b,beats,distance,variant){
   path.push({...p,t:p.t-.018});
   path.push({...p,t:p.t+.089});
  }
+ // After the counter, settle over the planted lead instead of walking
+ // into the falling defender.
+ if(side>0&&beats.some(e=>e.brawl))return path;
  const end=raw.at(-1),knock=beats.at(-1).style==='ram'?.62:.37;
  path.push({x:end.x+(side===1?.065:knock),z:end.z+side*.07,t:end.t+.52});
  path.push({x:end.x+(side===1?.158:knock+.06),z:end.z+side*.105,t:end.t+1.18});
@@ -663,6 +673,14 @@ function perform(f,path,beats,side,t,final,steps,probe=false){
   const wind=1-ease(t,beats[0].at-.48,beats[0].at-.2);
   o.gait*=1-.52*wind;
   if(!loss){
+   if(step?.drive){
+    const {yaw,lean,sink}=step.drive;
+    o.hipYaw=yaw;
+    o.exert+=lean;
+    o.dip+=sink;
+    o.gait*=.54*(1-ease(t,beats[0].at-.43,beats[0].at-.155));
+    o.turn-=.39*yaw;
+   }
    const rise=beats.find(e=>e.rising);
    // Recoil into a crouch between attacks, keeping the strike poses.
    if(rise){
