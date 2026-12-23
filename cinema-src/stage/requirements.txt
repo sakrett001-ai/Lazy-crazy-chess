@@ -1,0 +1,6 @@
+numpy>=2.2,<3
+scipy>=1.15,<2
+opencv-python-headless>=4.10
+moderngl>=5.12,<6
+glcontext>=3,<4
+physika==0.2.1

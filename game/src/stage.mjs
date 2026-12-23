@@ -1,0 +1,235 @@
+import {heading} from './travel.mjs';
+import {ink} from './ink.mjs';
+import * as T from 'three';
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {createFighter} from './cast.mjs';
+import {pose,duelPlan,stride} from './action.mjs';
+const V=(...a)=>new T.Vector3(...a),pi=Math.PI;
+const coord=s=>V(s.charCodeAt(0)-100.5,0,4.5-s[1]);
+const mat=(color,metalness=.08)=>new T.MeshStandardMaterial({color,metalness,roughness:.69});
+const mesh=(parent,geometry,material,x=0,y=0,z=0)=>{
+ const m=new T.Mesh(geometry,material);m.position.set(x,y,z);parent.add(m);return m;
+};
+const smooth=u=>u*u*(3-2*u);
+const bound=x=>Math.max(0,Math.min(1,x));
+function shade(){
+ const c=document.createElement('canvas');c.width=c.height=96;
+ const g=c.getContext('2d'),a=g.createRadialGradient(48,48,1,48,48,47);
+ a.addColorStop(0,'#190f20df');a.addColorStop(.36,'#1b1025ab');a.addColorStop(1,'#10091400');
+ g.fillStyle=a;g.fillRect(0,0,96,96);
+ return new T.MeshBasicMaterial({map:new T.CanvasTexture(c),transparent:true,depthWrite:false});
+}
+const shadow=new T.PlaneGeometry(1,1).rotateX(-pi/2);
+function tiles(parent,n,unit,light,dark){
+ const geo=new T.BoxGeometry(unit-.009,.08,unit-.009);
+ for(let i=0;i<2;i++){
+  const set=new T.InstancedMesh(geo,mat(i?dark:light),n*n/2);
+  let c=0;
+  for(let x=0;x<n;x++)for(let z=0;z<n;z++)if((x+z)%2===i)
+   set.setMatrixAt(c++,new T.Matrix4().makeTranslation((x-(n-1)*.5)*unit,-.04,(z-(n-1)*.5)*unit));
+  set.receiveShadow=true;parent.add(set);
+ }
+}
+function scenery(game,cast,stage){
+ const gold=mat(0xc79d65,.38),obsidian=mat(0x262231),trim=mat(0x553239);
+ tiles(game,8,1,0xdcbf9f,0x544653);
+ for(const [w,h,y,m] of [[8.06,.083,-.046,gold],[8.51,.125,-.081,obsidian],[8.55,.052,-.152,gold],[8.49,.22,-.26,trim],[8.62,.06,-.39,obsidian]])
+  mesh(game,new T.BoxGeometry(w,h,w),m,0,y);
+ for(const [rad,h,y,m] of [[.81,.07,-.037,obsidian],[.82,.016,-.077,gold],[.80,.15,-.159,trim],[.86,.02,-.24,gold],[.91,.34,-.42,obsidian]]){
+  mesh(cast,new T.CylinderGeometry(rad,rad,h,64),m,0,y).receiveShadow=true;
+ }
+ for(const r of [.66,.745])mesh(cast,new T.RingGeometry(r,r+.005,80).rotateX(-pi/2),gold,0,.001);
+ tiles(stage,8,1.28,0xa88878,0x4b3e50);
+ mesh(stage,new T.BoxGeometry(10.26,.24,10.26),obsidian,0,-.14);
+}
+function lighting(scene){
+ const sky=new T.HemisphereLight(0xfff1e1,0x9c91ac,1.75);scene.add(sky);
+ function light(x,y,z,c,k){
+  const l=new T.DirectionalLight(c,k);l.position.set(x,y,z);scene.add(l);return l;
+ }
+ const key=light(-3,5,3,0xffe1bf,2.25);
+ light(3,1,2,0xbad5ff,1.05);light(0,2,-4,0xffb16e,3.05);
+ key.castShadow=true;key.shadow.mapSize.set(1024,1024);
+ Object.assign(key.shadow.camera,{left:-2.7,right:2.7,top:2.7,bottom:-2.7,near:1,far:14});
+ key.shadow.normalBias=.007;key.shadow.bias=-.00035;
+ return key;
+}
+function effects(stage){
+ const flash=new T.PointLight(0xffcc68,0,1.38,1.7);stage.add(flash);
+ const sparks=new T.InstancedMesh(new T.OctahedronGeometry(1),new T.MeshBasicMaterial({color:0xffdb89}),60);
+ sparks.frustumCulled=false;stage.add(sparks);
+ const tmp=new T.Object3D(),bolt=new T.Group();stage.add(bolt);
+ mesh(bolt,new T.CylinderGeometry(.006,.007,.32,6).rotateX(pi/2),mat(0x643e2b));
+ mesh(bolt,new T.ConeGeometry(.022,.065,5).rotateX(pi/2),mat(0xffe1ab),0,0,.18);
+ for(const i of [-1,1])mesh(bolt,new T.BoxGeometry(.002,.02,.055),mat(0xd44836),0,i*.009,-.14);
+ const finite=new Set(['ram','body','parry','shield','finish','fall','step']);
+ return (t,plan)=>{
+  bolt.visible=false;
+  for(const a of plan.arrows)if(t>=a.start&&t<a.at){
+   bolt.visible=true;const u=(t-a.start)/(a.at-a.start);
+   bolt.position.fromArray(a.from).lerp(V(...a.to),u);bolt.position.y+=.11*u*(1-u);
+   bolt.lookAt(V(...a.to));
+  }
+  flash.intensity=0;let count=0,kick=0;
+  for(const e of plan.events){
+   const d=t-e.at;if(d<0||d>.52||!finite.has(e.kind))continue;
+   const k=e.power,dust=e.kind==='fall'||e.kind==='step';
+   if(!dust&&d<.13){
+    flash.position.set(e.x,e.y,e.z+.12);flash.intensity=(1-d/.13)*k*1.74;
+    kick=k*(1-d/.13);
+   }
+   const N=dust?9:Math.ceil(k*29);
+   for(let i=0;i<N&&count<60;i++){
+    const a=i*2.399+e.at,v=(.4+(i*7%19)*.08)*(dust?.65:k),r=d*v;
+    const vy=Math.sin(a)*v+(dust?.44:.48),vx=Math.cos(a)*v;
+    tmp.position.set(e.x+vx*d,e.y+vy*d-2.43*d*d,e.z+.07+r*Math.cos(i*14));
+    if(tmp.position.y<0)continue;
+    const s=(1-d/.52)*(dust?.018:.009);
+    tmp.scale.set(s*(dust?1.3:5),s,s);tmp.rotation.z=Math.atan2(vy-4.86*d,vx);tmp.updateMatrix();
+    sparks.setColorAt(count,new T.Color(dust?0xb89076:i%3===0?0xfff7d6:0xffab34));
+    sparks.setMatrixAt(count++,tmp.matrix);
+   }
+  }
+  sparks.count=count;sparks.instanceMatrix.needsUpdate=true;
+  if(sparks.instanceColor)sparks.instanceColor.needsUpdate=true;
+  return kick;
+ };
+}
+// Only one static geometry per army and role. Rigged actors replace individual
+// instances during a move, so an idle board needs no frame loop or video decode.
+function standing(f){
+ pose(f,'idle');f.root.updateMatrixWorld(true);
+ const parts=[];
+ f.root.traverseVisible(o=>{if(o.isMesh)parts.push(o.geometry.clone().applyMatrix4(o.matrixWorld))});
+ const merged=mergeGeometries(parts);
+ for(const g of parts)g.dispose();
+ return merged;
+}
+export function stage(element){
+ const canvas=document.createElement('canvas'),gl=canvas.getContext('webgl2',{alpha:true,antialias:true,powerPreference:'high-performance'});
+ if(!gl)return null;
+ const renderer=new T.WebGLRenderer({canvas,context:gl,alpha:true,antialias:true});
+ element.replaceChildren(canvas);renderer.shadowMap.type=T.PCFShadowMap;
+ const scene=new T.Scene(),game=new T.Group(),cast=new T.Group(),fight=new T.Group();
+ scene.add(game,cast,fight);lighting(scene);scenery(game,cast,fight);
+ const ortho=new T.OrthographicCamera(-5,5,5,-5,.1,60),camera=new T.PerspectiveCamera(32,1,.015,80);
+ const shadeMat=shade(),pool=new Map(),actors=new Map(),feet=new T.InstancedMesh(shadow,shadeMat,32);
+ game.add(feet);feet.frustumCulled=false;
+ const tmp=new T.Object3D(),stillMat=new T.MeshStandardMaterial({vertexColors:true,metalness:.10,roughness:.7,side:T.DoubleSide});
+ const fx=effects(fight);let finish;
+ function cinematic(){(finish??=ink(renderer))(scene,camera)}
+ let width,height,aspect,mode,plan,A,B,hero;
+ function enter(m){
+  mode=m;game.visible=m==='board';cast.visible=m==='cast';fight.visible=m==='fight';
+  renderer.shadowMap.enabled=m!=='board';resize();
+ }
+ function resize(){
+  const w=Math.max(1,element.clientWidth),h=Math.max(1,element.clientHeight);
+  if(w===width&&h===height)return;
+  width=w;height=h;aspect=width/height;
+  renderer.setPixelRatio(Math.min(devicePixelRatio,1.65,Math.sqrt(2050000/(width*height))));
+  renderer.setSize(w,h);camera.aspect=aspect;camera.updateProjectionMatrix();
+ }
+ function actor(t,c){
+  const id=t+c;
+  if(!actors.has(id)){
+   const f=createFighter(t,c);f.shade=mesh(f.root,shadow,shadeMat);
+   f.root.remove(f.shade);f.shade.scale.set(.91, t==='n'?1.46:.65,1);
+   actors.set(id,f);
+  }
+  return actors.get(id);
+ }
+ function detach(f){if(f){f.root.removeFromParent();f.shade.removeFromParent()}}
+ function attach(f,group){group.add(f.root,f.shade);f.root.position.set(0,0,0);f.root.rotation.set(0,0,0)}
+ function layout(flip,top){
+  const dir=flip?-1:1,angle=top?1.569:1.005;
+  const half=Math.max(4.51/aspect,top?4.79:4.32),u=height/(2*half);
+  const offset=Math.min(19,height*.045);
+  // Pan the projection instead of lifting the camera above its far plane
+  // when the player looks straight down.
+  const cy=top?0:.31,pan=offset*.55/u;
+  Object.assign(ortho,{left:-half*aspect,right:half*aspect,top:half+pan,bottom:-half+pan});
+  ortho.position.set(0,cy+17*Math.sin(angle),dir*17*Math.cos(angle));ortho.lookAt(0,cy,0);
+  ortho.updateProjectionMatrix();ortho.updateMatrixWorld();
+  return {x:width/2,y:height/2+u*(cy*Math.cos(angle)+pan),w:u,h:u*Math.sin(angle),dir};
+ }
+ function board(pieces,flip,top,moving=[]){
+  if(mode!=='board'){detach(A);detach(B);detach(hero);enter('board')}else resize();
+  const grid=layout(flip,top);
+  for(const batch of pool.values())batch.count=0;
+  for(const f of actors.values())if(f.root.parent===game)detach(f);
+  feet.count=0;
+  for(const p of pieces){
+   const key=p.color+p.type,anim=moving.find(x=>x.id===p.id);
+   if(!pool.has(key)){
+    const batch=new T.InstancedMesh(standing(createFighter(p.type,p.color)),stillMat,10);
+    batch.frustumCulled=false;batch.count=0;game.add(batch);pool.set(key,batch);
+   }
+   const pos=coord(p.square),yaw=p.color==='w'?pi:0;
+   if(anim){
+    const f=actor(p.type,p.color);attach(f,game);game.remove(f.shade);
+    const end=coord(anim.to),dist=end.distanceTo(pos),delta=end.clone().sub(pos);
+    const u=smooth(anim.u),amt=anim.charge?u*Math.max(.23,1-.77/dist):u;
+    const gait=anim.charge||dist>2?'run':'walk',weight=Math.min(1,Math.sin(pi*anim.u)*3);
+    const head=heading(delta.x,delta.z,p.color,anim.u);
+    pose(f,gait,amt*dist/stride(f,gait),weight,head.step);pos.lerp(end,amt);
+    f.root.position.copy(pos);
+    if(p.type==='n')f.root.position.y=.63*Math.sin(pi*u);
+    if(anim.castle)f.root.position.z+=(p.color==='w'?1:-1)*.77*Math.sin(pi*u);
+    f.root.rotation.y=head.yaw;
+   }else{
+    const batch=pool.get(key);
+    tmp.position.copy(pos);tmp.rotation.set(0,yaw,0);tmp.scale.setScalar(1);tmp.updateMatrix();
+    batch.setMatrixAt(batch.count++,tmp.matrix);
+   }
+   tmp.position.set(pos.x,.006,pos.z);tmp.rotation.set(0,0,0);tmp.scale.set(.74,p.type==='n'?1.05:.58,1);
+   tmp.updateMatrix();feet.setMatrixAt(feet.count++,tmp.matrix);
+  }
+  for(const batch of pool.values())batch.instanceMatrix.needsUpdate=true;
+  feet.instanceMatrix.needsUpdate=true;renderer.render(scene,ortho);return grid;
+ }
+ function inspect(type,team,yaw,focus,stance,t){
+  if(mode!=='cast'){detach(A);detach(B);enter('cast')}else resize();
+  const next=actor(type,team);
+  if(hero!==next||next.root.parent!==cast){detach(hero);hero=next;attach(hero,cast)}
+  hero.root.rotation.y=yaw;hero.shade.position.y=.005;
+  pose(hero,stance,t);hero.root.updateMatrixWorld(true);
+  const head=hero.joints.head.getWorldPosition(V()),hand=hero.joints.weapon.getWorldPosition(V());
+  let aim=V(0,head.y*.52,0),distance=Math.max((head.y+.56)*2.26,2.64/aspect),lift=.16;
+  if(focus==='face'){aim=head.add(V(0,.112*hero.scale,0));distance=Math.max(.808,.77/aspect)*hero.scale;lift=.035}
+  if(focus==='grip'||focus==='guard'){
+   aim=focus==='grip'?hand:hero.joints.guard.getWorldPosition(V());
+   distance=Math.max(.57,.54/aspect)*hero.scale;lift=.15;
+  }
+  camera.position.copy(aim).add(V(0,distance*lift,distance));
+  camera.lookAt(aim);cinematic();
+ }
+ function start(m,variant){
+  detach(hero);detach(A);detach(B);enter('fight');
+  A=actor(m.piece,m.color);B=actor(m.victim.type,m.victim.color);
+  attach(A,fight);attach(B,fight);
+  const d=coord(m.to).sub(coord(m.from));
+  plan=duelPlan(A.type,B.type,Math.max(Math.abs(d.x),Math.abs(d.z)),variant);
+  plan.sample(0,A,B);return plan;
+ }
+ function frame(t){
+  resize();plan.sample(t,A,B);
+  for(const f of [A,B]){
+   f.shade.position.set(f.root.position.x,.006,f.root.position.z);
+   f.shade.rotation.y=pi/2;
+  }
+  const bump=fx(t,plan),progress=t/plan.duration,df=t-plan.finish;
+  const fade=smooth(bound((df+.47)/.47))*(1-smooth(bound((df-.08)/.52)));
+  const left=A.root.position,right=B.root.position;
+  const center=.5*(left.x+right.x),span=Math.abs(left.x-right.x);
+  const s=Math.max(1.6,span+1.67+bound(df*2)*.81);
+  const distance=Math.max(s*(aspect<.78?1.64:1.86)/aspect,3.28+(A.type==='n'||B.type==='n'?.45:0)+.34*Math.cos(t*1.6)-.29*fade);
+  const arc=.21*Math.sin(4.7*progress-.77);
+  const focus=V(center+.07*Math.sin(t*2),.65+.045*Math.cos(t*2.8)-bound(df)*.16,0);
+  camera.position.set(center+distance*Math.sin(arc),focus.y+distance*(.122+.044*Math.sin(t*2.46)),distance*Math.cos(arc));
+  camera.lookAt(focus);camera.rotateZ(.019*Math.sin(2*t)+bump*.017*Math.cos(t*93));
+  camera.position.x+=.026*bump*Math.sin(123*t);camera.position.y+=.021*bump*Math.sin(101*t);
+  cinematic();
+ }
+ return {board,start,frame,inspect,stats:()=>({...renderer.info.render})};
+}

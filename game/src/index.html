@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Живые шахматы · Lazy Crazy Chess</title>
+<style>/*FONT*//*CSS*/</style></head>
+<body data-mode="board">
+<div id="world">
+<div id="back"><!--ART--></div>
+<div id="stage"><div id="load">Расставляем фигуры…</div></div>
+<div id="squares" aria-label="Шахматная доска"></div>
+<div id="controls">
+ <button id="flip" title="Перевернуть доску" aria-label="Перевернуть доску"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14-5L3 9m0-6v6h6M4 13a8 8 0 0 0 14 5l3-3m0 6v-6h-6"/></svg></button>
+ <button id="top" title="Вид сверху" aria-label="Вид сверху"><svg viewBox="0 0 24 24"><path d="M3 5h18v14H3zM9 5v14m6-14v14M3 12h18"/></svg></button>
+ <button id="sound" title="Переключить звук" aria-label="Звук" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 8q4 4 0 8M19 5q7 7 0 14"/></svg></button>
+</div>
+<div id="caption"></div>
+<div id="transport" hidden><div id="timeline"><i></i></div><button id="pause">Пауза</button><button id="slow">×1</button><button id="skip">Пропустить</button></div>
+<div id="inspector" hidden><button id="angleL" aria-label="Повернуть влево">‹</button><button id="zoom">Портрет</button><button id="hands">Кисти</button><button id="angleR" aria-label="Повернуть вправо">›</button></div>
+</div>
+<aside>
+<header><svg viewBox="0 0 50 56" aria-hidden="true"><path fill="currentColor" d="M4 4h9v8h7V4h10v8h7V4h9v15l-7 7 2 15 6 4v6H3v-6l6-4 2-15-7-7z"/><path fill="#18191e" d="M21 41v-9q4-9 8 0v9zm-6-20h20v3H15z"/></svg>
+<div><small>LAZY CRAZY CHESS</small><h1>Живые шахматы</h1></div></header>
+<nav><button data-tab="game" class="active">Партия</button><button data-tab="duels">Поединки</button><button data-tab="cast">Фигуры</button></nav>
+<section id="game">
+<div class="row turn"><i id="side"></i><strong id="status" aria-live="polite">Ход белых</strong><span id="count"></span></div>
+<div id="hint"></div>
+<div class="row compact"><label for="opponent">Соперник</label><select id="opponent"><option value="local">Второй игрок</option><option value="cpu">Компьютер</option></select></div>
+<div class="row compact"><label for="cinema">Бои</label><select id="cinema"><option value="auto">По дистанции</option><option value="quick">Короткие</option><option value="off">Выключены</option></select></div>
+<div class="moves"><small>ИСТОРИЯ ХОДОВ</small><div id="history"></div></div>
+<div class="row actions"><button id="undo">Отменить</button><button id="replay">Повтор боя</button></div>
+<button id="new" class="primary">Новая партия</button>
+</section>
+<section id="duels" hidden><div class="row"><h2>Схватки</h2><select id="range" aria-label="Дистанция"><option value="far">С разгона</option><option value="near">Вблизи</option><option value="close">В упор</option></select></div><div id="scenes"></div><p>Повторите бой, чтобы увидеть другой обмен ударами. Дистанция меняется у первых трёх сцен.</p><button class="primary back">К партии</button></section>
+<section id="cast" hidden>
+<div id="team" class="row"><button data-team="w" class="active">Белые</button><button data-team="b">Чёрные</button></div>
+<div id="roster"></div>
+<div id="profile"></div>
+<div class="row actions"><button id="guard">Стойка</button><button id="attack">Атака</button></div><button class="primary back">К партии</button>
+</section>
+</aside>
+<dialog id="confirm"><h2>Начать заново?</h2><p>Текущая партия будет сброшена.</p><form method="dialog" class="row"><button>Назад</button><button id="reset" class="primary">Начать</button></form></dialog>
+<dialog id="promotion"><h2>Превращение пешки</h2><div id="choices"></div><form method="dialog"><button>Назад</button></form></dialog>
+<script>/*GAME*/</script></body></html>

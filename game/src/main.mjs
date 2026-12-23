@@ -1,0 +1,280 @@
+import {duration} from './travel.mjs';
+import {Game,DEMOS,demo,PROMOTIONS} from './rules.mjs';
+import {sound} from './sound.mjs';
+import {stage} from './stage.mjs';
+const $=id=>document.getElementById(id),all=q=>Array.from(document.querySelectorAll(q));
+const world=$('world'),aside=document.querySelector('aside'),storage='living-chess-04';
+const names={r:'Ладья',b:'Слон',p:'Пешка',n:'Конь',q:'Ферзь',k:'Король'};
+const glyph={p:'♟︎',r:'♜',b:'♝',n:'♞',q:'♛',k:'♚'};
+const profiles={
+ r:['Тяжёлая пехота','Таран щитом','Латная рукавица держит молот. Ладья принимает удар на щит, теснит противника корпусом и бьёт сверху.'],
+ b:['Дуэлянт','Ложный выпад','Узкая перчатка позволяет менять угол рапиры. Слон провоцирует замах, уходит с линии атаки и колет в открывшийся бок.'],
+ p:['Копейщик','Укол из-за щита','Кожаная обмотка держит древко. Пешка сокращает шаг, прикрывается щитом и направляет остриё вперёд.'],
+ n:['Тяжёлая конница','Удар на скаку','Всадник собирает поводья одной рукой и опускает пику другой. Перед ударом конь переходит на галоп.'],
+ q:['Арбалетчица','Двойная угроза','Палец лежит у спуска арбалета. Ферзь открывает бой выстрелом и переходит на кинжал, когда соперник подходит вплотную.'],
+ k:['Командир','Ответный удар','Кованая перчатка защищает запястье. Король держит щит у корпуса, отводит клинок противника и отвечает мечом.']
+};
+let view;
+try{view=stage($('stage'))}catch(e){console.warn('Резервный режим',e)}
+if(!view){
+ $('stage').replaceChildren();$('top').hidden=true;$('cinema').value='off';$('cinema').disabled=true;
+ for(const btn of all('[data-tab]:not([data-tab=game])'))btn.disabled=true;
+}
+let game=new Game(),selected=null,tab='game',flip=false,top=false,busy=false,muted=false;
+let cpuTimer,job=0,record=null,paused=false,rate=1,time=0,plan,variant=0;
+let role='r',team='w',yaw=.39,focus='all',stance='idle',phase=0,drag=null;
+try{
+ const data=JSON.parse(localStorage.getItem(storage));
+ if(data){game=Game.restore(data.game);$('opponent').value=data.cpu?'cpu':'local';
+ if(view&&['off','quick','auto'].includes(data.cinema))$('cinema').value=data.cinema;
+ muted=!!data.muted;flip=!!data.flip;top=!!data.top}
+}catch{}
+function save(){
+ try{localStorage.setItem(storage,JSON.stringify({game:game.save(),cpu:$('opponent').value==='cpu',cinema:$('cinema').value,muted,flip,top}))}catch{}
+}
+function updateSound(){sound.enable(!muted);$('sound').setAttribute('aria-pressed',String(!muted))}
+updateSound();
+document.addEventListener('pointerdown',()=>sound.unlock(),true);
+document.addEventListener('keydown',()=>sound.unlock(),true);
+$('sound').onclick=()=>{muted=!muted;updateSound();save();if(!muted)sound.play('select')};
+const pad=n=>String(n).padStart(2,'0');
+const cpu=()=>game.turn==='b'&&$('opponent').value==='cpu'&&!game.status.over;
+const previousFight=()=>game.history.findLast(m=>m.victim);
+const cells=new Map(),labels=[];
+function cell(s){
+ const b=document.createElement('button');b.dataset.square=s;b.onclick=()=>select(s);
+ $('squares').append(b);cells.set(s,b);
+}
+for(let i=8;i>=1;i--)for(const f of 'abcdefgh')cell(f+i);
+for(const l of 'abcdefgh12345678'){
+ const b=document.createElement('span');b.textContent=l;$('squares').append(b);labels.push(b);
+}
+function place(b,x,y,w,h,sz){Object.assign(b.style,{left:x+'px',top:y+'px',width:w+'px',height:h+'px',fontSize:sz+'px'})}
+function board(){
+ let grid=view?.board(game.pieces,flip,top);
+ if(!grid){
+  const x=world.clientWidth/2,y=world.clientHeight/2+14,w=Math.min(x*2-20,y*2-77)/8.5;
+  grid={x,y,w,h:w,dir:flip?-1:1};
+ }
+ const {x,y,w,h,dir}=grid;
+ const moves=selected?game.legal(selected):[],last=game.history.at(-1);
+ for(const [s,b] of cells){
+  const i=s.charCodeAt(0)-97,j=8-Number(s[1]),p=game.at(s),m=moves.find(v=>v.to===s);
+  place(b,x+(i-3.5)*w*dir,y+(j-3.5)*h*dir,w,h,view?Math.max(11,h*.275):h*.77);
+  b.className=[top&&view?'orthogonal':'',!view?'flat':'',!view&&p?.color==='w'?'ivory':'',(i+j)%2?'deep':'',last&&[last.from,last.to].includes(s)?'last':'',
+    s===selected?'selected':'',m?(m.captured?'capture':'legal'):'',p?.type==='k'&&p.color===game.turn&&game.status.check?'check':''].join(' ');
+  b.textContent=(!view&&p)?glyph[p.type]:'';
+  if(view&&p&&(top||p.type!=='p')){
+   const icon=document.createElement('i');icon.className='symbol'+(p.color==='w'?' light':'');
+   icon.setAttribute('aria-hidden','true');icon.textContent=glyph[p.type];b.append(icon);
+  }
+  const label=s+(p?' · '+names[p.type]+' · '+(p.color==='w'?'белые':'чёрные'):'')+(m?' · '+(m.captured?'взятие':'ход'):'');
+  b.title=label;b.setAttribute('aria-label',label);b.setAttribute('aria-pressed',String(selected===s));
+ }
+ for(const [i,l] of labels.entries()){
+  const dx=i<8?(i-3.5)*dir:-4.13,dy=i<8?4.13:(11.5-i)*dir;
+  place(l,x+dx*w,y+dy*h,w*.25,h*.28,Math.max(9,Math.min(15,.19*h)));
+ }
+ $('top').classList.toggle('active',top);$('flip').classList.toggle('active',flip);
+}
+function info(){
+ const {over,reason,winner,check}=game.status,history=game.history;
+ const results={mate:'Мат · '+(winner==='w'?'победили белые':'победили чёрные'),stalemate:'Пат · ничья',material:'Ничья по материалу',fifty:'Ничья · 50 ходов',repetition:'Ничья · повторение'};
+ $('status').textContent=over?results[reason]:(check?'Шах · ':'')+(game.turn==='w'?'Ход белых':cpu()?'Компьютер думает':'Ход чёрных');
+ $('side').classList.toggle('dark',(winner||game.turn)==='b');
+ $('count').textContent='№ '+game.fen.split(' ')[5];
+ const p=selected&&game.at(selected);
+ $('hint').textContent=over?'Партия завершена. Можно отменить ход или начать заново.':p?names[p.type]+' · '+selected+(game.legal(selected).length?' — выберите поле для хода.':' — нет доступных ходов.'):!view?'Для боёв нужен WebGL 2. Можно играть на плоской доске.':check?'Защитите короля.':history.length?'Выберите фигуру и поле для хода.':'Выберите фигуру. Доступные поля подсветятся.';
+ $('undo').disabled=!history.length;$('replay').disabled=!view||!previousFight();
+ const log=$('history');log.replaceChildren();
+ let row;
+ for(const m of history){
+  if(m.color==='w'||!row){
+   row=document.createElement('div');log.append(row);
+   const n=document.createElement('span');n.textContent=m.before.split(' ')[5]+'.';row.append(n);
+   if(m.color==='b')row.append(document.createElement('span'));
+  }
+  const text=document.createElement('span');text.textContent=m.san;row.append(text);
+ }
+ log.scrollTop=log.scrollHeight;
+}
+function lock(on){
+ busy=on;aside.inert=on;$('squares').inert=on;$('flip').disabled=$('top').disabled=on;
+}
+function schedule(){
+ clearTimeout(cpuTimer);
+ if(tab==='game'&&cpu()&&!busy&&!$('confirm').open)
+  cpuTimer=setTimeout(()=>{if(busy||tab!=='game'||!cpu())return;const m=game.choose();if(m)play(m.from,m.to,m.promotion)},520);
+}
+function idle(){
+ cancelAnimationFrame(job);sound.stop();lock(false);record=null;selected=null;paused=false;time=0;
+ $('caption').textContent='';$('transport').hidden=true;$('inspector').hidden=true;
+ document.body.dataset.mode='board';board();info();schedule();
+}
+function select(s){
+ if(busy||game.status.over||cpu())return;
+ if(tab==='duels')chooseTab('game');
+ const pick=selected&&game.legal(selected).find(m=>m.to===s);
+ if(pick){
+  if(!pick.promotion)return play(selected,s);
+  $('choices').replaceChildren();
+  for(const t of PROMOTIONS){
+   const b=document.createElement('button');b.innerHTML='<span>'+glyph[t]+'</span>'+names[t];
+   b.onclick=()=>{$('promotion').close();play(selected,s,t)};$('choices').append(b);
+  }
+  $('promotion').showModal();return;
+ }
+ selected=game.at(s)?.color===game.turn&&selected!==s?s:null;
+ if(selected)sound.play('select',.56);board();info();
+}
+function finishMove(){
+ idle();sound.play(game.status.over?'end':game.status.check?'check':'move');
+}
+function play(from,to,promotion){
+ if(busy)return;
+ const before=game.pieces,m=game.play(from,to,promotion);if(!m)return;
+ save();lock(true);clearTimeout(cpuTimer);
+ const capture=m.victim&&$('cinema').value!=='off';
+ if(!view)return finishMove();
+ const seconds=duration(from,to);
+ for(const icon of all('#squares .symbol'))icon.hidden=true;
+ const begin=performance.now();
+ function step(now){
+  const u=Math.min(1,(now-begin)/1000/seconds);
+  if(u>=1){if(capture)showFight(m,true);else finishMove();return}
+  const active=[{id:m.id,to:m.to,u,charge:capture}];
+  if(m.rook)active.push({...m.rook,u,castle:true});
+  view.board(before,flip,top,active);job=requestAnimationFrame(step);
+ }
+ job=requestAnimationFrame(step);
+}
+let lastFrame,playingMove=false,cue=0;
+const alternates=new Map();
+function showFight(m,inGame=false){
+ if(!view||!m?.victim)return;
+ clearTimeout(cpuTimer);cancelAnimationFrame(job);lock(true);
+ record=m;playingMove=inGame;
+ document.body.dataset.mode='fight';$('transport').hidden=false;
+ $('caption').textContent=names[m.piece]+'  ×  '+names[m.victim.type]+'   ·   '+m.from+'–'+m.to;
+ const key=m.piece+m.victim.type;
+ variant=alternates.get(key)??(key==='rr'?1:0);alternates.set(key,1-variant);
+ plan=view.start(m,variant);
+ rate=inGame&&$('cinema').value==='quick'?2:1;
+ paused=false;time=0;cue=0;lastFrame=performance.now();
+ $('pause').textContent='Пауза';$('slow').textContent='×'+rate;
+ sound.play('start',.6);frame(lastFrame);
+}
+function exitFight(){
+ if(!record)return;
+ if(playingMove)finishMove();else idle();
+}
+function frame(now){
+ if(!record)return;
+ const dt=Math.min(.145,Math.max(0,now-lastFrame)/1000);lastFrame=now;
+ const slow=Math.abs(time-plan.finish)<.105&&rate===1;
+ if(!paused)time+=dt*rate*(slow?.54:1);
+ if(time>=plan.duration)return exitFight();
+ view.frame(time);
+ $('timeline').firstElementChild.style.width=(time/plan.duration*100)+'%';
+ while(cue<plan.events.length&&plan.events[cue].at<=time){
+  const e=plan.events[cue++];sound.play(e.kind,e.power,Math.max(-1,Math.min(1,e.x*.65)));
+ }
+ if(!paused)job=requestAnimationFrame(frame);
+}
+$('pause').onclick=()=>{
+ paused=!paused;$('pause').textContent=paused?'Дальше':'Пауза';
+ if(paused){cancelAnimationFrame(job);sound.stop()}else{lastFrame=performance.now();job=requestAnimationFrame(frame)}
+};
+$('slow').onclick=()=>{rate=rate===1?.5:rate===.5?2:1;$('slow').textContent='×'+rate};
+$('skip').onclick=exitFight;
+$('replay').onclick=()=>showFight(previousFight());
+$('flip').onclick=()=>{flip=!flip;save();board()};$('top').onclick=()=>{top=!top;save();board()};
+$('opponent').onchange=()=>{save();idle()};$('cinema').onchange=save;
+$('undo').onclick=()=>{
+ clearTimeout(cpuTimer);const last=game.undo();
+ if(last?.color==='b'&&$('opponent').value==='cpu'&&game.history.at(-1)?.color==='w')game.undo();
+ save();idle();
+};
+function reset(){game=new Game();save();idle();sound.play('start')}
+$('new').onclick=()=>{clearTimeout(cpuTimer);if(!game.history.length)reset();else $('confirm').showModal()};
+$('reset').onclick=reset;$('confirm').onclose=schedule;
+for(const [i,d] of DEMOS.entries()){
+ const ex=new Game(d.fen),b=document.createElement('button');
+ b.dataset.scene=d.id;
+ b.innerHTML='<b>'+pad(i+1)+'</b><span>'+d.title+'<em>'+names[ex.at(d.from).type]+' × '+names[ex.at(d.to).type]+'</em></span><i></i>';
+ b.onclick=()=>{const s=demo(d.id,$('range').value),g=new Game(s.fen);showFight(g.play(s.from,s.to))};
+ $('scenes').append(b);
+}
+function inspect(){
+ view.inspect(role,team,yaw,focus,stance,phase);
+ $('zoom').classList.toggle('active',focus==='face');$('zoom').textContent=focus==='face'?'В рост':'Портрет';
+ $('hands').classList.toggle('active',['guard','grip'].includes(focus));
+ $('hands').textContent=focus==='grip'?'Левая':focus==='guard'?'В рост':'Кисти';
+ $('guard').classList.toggle('active',stance==='guard');$('guard').textContent=stance==='guard'?'Покой':'Стойка';
+}
+function outfit(){
+ cancelAnimationFrame(job);phase=0;stance='idle';yaw=role==='r'?.12:.39;
+ $('caption').textContent=names[role];
+ const [rank,title,description]=profiles[role];
+ $('profile').innerHTML='<small>'+rank.toUpperCase()+'</small><h2>'+title+'</h2><p>'+description+'</p>';
+ for(const b of all('[data-piece]'))b.classList.toggle('active',b.dataset.piece===role);
+ for(const b of all('[data-team]'))b.classList.toggle('active',b.dataset.team===team);
+ inspect();
+}
+for(const [t,name] of Object.entries(names)){
+ const b=document.createElement('button');b.innerHTML='<span>'+glyph[t]+'</span>'+name;b.dataset.piece=t;
+ b.onclick=()=>{role=t;outfit()};$('roster').append(b);
+}
+for(const b of all('[data-team]'))b.onclick=()=>{team=b.dataset.team;outfit()};
+$('angleL').onclick=()=>{yaw-=Math.PI/6;inspect()};$('angleR').onclick=()=>{yaw+=Math.PI/6;inspect()};
+$('zoom').onclick=()=>{focus=focus==='face'?'all':'face';yaw=.24;inspect()};
+$('hands').onclick=()=>{
+ focus=focus==='grip'?'guard':focus==='guard'?'all':'grip';
+ yaw=focus==='guard'?-1.86:focus==='grip'?.88:.39;inspect()
+};
+$('stage').onpointerdown=e=>{if(tab==='cast'){drag=[e.clientX,yaw];$('stage').setPointerCapture(e.pointerId)}};
+$('stage').onpointermove=e=>{if(drag){yaw=drag[1]+(e.clientX-drag[0])*.013;inspect()}};
+$('stage').onlostpointercapture=()=>drag=null;
+$('guard').onclick=()=>{cancelAnimationFrame(job);stance=stance==='guard'?'idle':'guard';phase=0;inspect()};
+$('attack').onclick=()=>{
+ cancelAnimationFrame(job);stance='attack';const start=performance.now();let hit=false;
+ function animate(now){
+  phase=Math.min(1,(now-start)/1440);
+  if(!hit&&phase>.33){hit=true;sound.play(role==='q'?'shot':'swing')}
+  if(phase>=1){stance='guard';phase=0;inspect();return}
+  inspect();job=requestAnimationFrame(animate);
+ }
+ job=requestAnimationFrame(animate);
+};
+function chooseTab(name){
+ if(busy||(!view&&name!=='game'))return;
+ clearTimeout(cpuTimer);cancelAnimationFrame(job);sound.stop();tab=name;selected=null;
+ for(const b of all('[data-tab]')){
+  b.classList.toggle('active',b.dataset.tab===tab);$(b.dataset.tab).hidden=b.dataset.tab!==tab;
+ }
+ aside.scrollTop=0;
+ if(tab==='cast'){document.body.dataset.mode='cast';$('inspector').hidden=false;focus='all';outfit()}
+ else idle();
+}
+for(const b of all('[data-tab]'))b.onclick=()=>chooseTab(b.dataset.tab);
+for(const b of all('.back'))b.onclick=()=>chooseTab('game');
+document.addEventListener('keydown',e=>{
+ if(document.querySelector('dialog[open]'))return;
+ if(e.key==='Escape'){
+  if(record)exitFight();else if(!busy)chooseTab('game');
+ }
+ if(e.code==='Space'&&record&&e.target.tagName!=='BUTTON'){e.preventDefault();$('pause').click()}
+});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&record&&!paused)$('pause').click()});
+new ResizeObserver(()=>{
+ if(record)view.frame(time);else if(tab==='cast')inspect();else if(!busy)board();
+}).observe(world);
+canvasRecovery();
+function canvasRecovery(){
+ $('stage').querySelector('canvas')?.addEventListener('webglcontextrestored',()=>{
+  if(record)view.frame(time);else if(tab==='cast')inspect();else board();
+ });
+}
+idle();
+// Read-only instrumentation for offline browser checks.
+window.chessView=()=>({fen:game.fen,tab,busy,selected,mode:document.body.dataset.mode,ply:game.history.length,paused,time,variant,render:view?.stats()});
