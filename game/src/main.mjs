@@ -146,6 +146,7 @@ function schedule(){
 }
 function idle(){
  resetAnalysis();
+ setAssist(null);
  $('detail').hidden=true;
  cancelAnimationFrame(job);sound.stop();lock(false);record=null;selected=null;paused=false;time=0;
  resetOrbit();$('telemetry').hidden=true;inspection=false;closeUp=null;
@@ -209,10 +210,33 @@ for(const b of all('[data-blow]'))b.onclick=()=>{
  const s=demo('breach'),g=new Game(s.fen);
  showFight(g.play(s.from,s.to),false,{level:b.dataset.blow,strength:strength.map(x=>+x.value/100)});
 };
-let closeUp=null,inspection=false,highlights=[];
-$('brawl').onclick=()=>{
+let closeUp=null,inspection=false,highlights=[],comparison=null;
+function brawl(compare=false){
  const s=demo('breach'),g=new Game(s.fen);
- showFight(g.play(s.from,s.to),false,{level:'heavy',strength:[1,1,1,1,1],showcase:true});
+ showFight(g.play(s.from,s.to),false,{level:'heavy',strength:[1,1,1,1,1],showcase:true,compare,recover:true});
+}
+$('brawl').onclick=()=>brawl();
+$('recoveryLab').onclick=()=>{
+ brawl(true);
+ analyse=true;overhead=true;chosen=1;
+ seekTo(plan.events.find(e=>e.riposte).at);
+};
+function setAssist(setting){
+ comparison=setting;
+ const button=$('assist'),on=setting?.recover??true;
+ button.hidden=!setting;
+ button.textContent=on?'С коррекцией':'Без коррекции';
+ button.setAttribute('aria-pressed',String(on));
+ button.title=on?'Отключить коррекцию шага':'Включить коррекцию шага';
+}
+$('assist').onclick=()=>{
+ if(!comparison||!record)return;
+ setAssist({...comparison,recover:!comparison.recover});
+ plan=view.start(record,variant,comparison);
+ // The two plans share the attack times, but their footfall cues differ.
+ alignCues();
+ drawFight();
+ lastFrame=performance.now();
 };
 $('stanceLab').onclick=()=>{
  $('brawl').click();
@@ -298,8 +322,11 @@ function seekTo(t){
  if(!record)return;
  if(!paused)$('pause').click();
  time=Math.max(0,Math.min(t,plan.duration-.001));
- cue=plan.events.findIndex(e=>e.at>time);if(cue<0)cue=plan.events.length;
+ alignCues();
  drawFight();
+}
+function alignCues(){
+ cue=plan.events.findIndex(e=>e.at>time);if(cue<0)cue=plan.events.length;
 }
 $('seek').oninput=e=>seekTo(+e.target.value*plan.duration/10000);
 $('moment').onclick=()=>seekTo(highlights.length?nextBeat().at:plan.weapons.monitored.at+.103);
@@ -307,6 +334,7 @@ function showFight(m,inGame=false,setting=null){
  if(!view||!m?.victim)return;
  clearTimeout(cpuTimer);cancelAnimationFrame(job);lock(true);
  resetAnalysis();record=m;playingMove=inGame;
+ setAssist(setting?.compare?setting:null);
  document.body.dataset.mode='fight';$('transport').hidden=false;
  $('caption').textContent=names[m.piece]+'  ×  '+names[m.victim.type]+'   ·   '+m.from+'–'+m.to;
  const key=m.piece+m.victim.type;
@@ -320,7 +348,7 @@ function showFight(m,inGame=false,setting=null){
  $('macro').hidden=$('moment').hidden=$('telemetry').hidden=!inspection;
  $('moment').hidden=!inspection&&!highlights.length;
  $('moment').textContent='Удар';
- if(highlights.length)$('caption').textContent='Рукопашная  ·  a4 × f4';
+ if(highlights.length)$('caption').textContent=comparison?'Шаг после удара  ·  a4 × f4':'Рукопашная  ·  a4 × f4';
  $('macro').classList.remove('active');$('macro').textContent='Кисть';
  if(inspection)$('caption').textContent='Ладьи  ·  '+({light:'Лёгкий',medium:'Средний',heavy:'Сильный'})[setting.level]+' удар'+(setting.strength.every(k=>k===setting.strength[0])?'  ·  Хват '+Math.round(100*setting.strength[0])+'%':'  ·  Свой хват');
  rate=inGame&&$('cinema').value==='quick'?2:1;

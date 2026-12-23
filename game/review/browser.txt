@@ -2,6 +2,7 @@ PASS overhead stance, mobile buttons, mass on release, camera switch, position u
 PASS second elbow, drawn overlay and touch targets at 360 x 640
 PASS change side, step, switch detail, toggle, landscape, skip to board
 PASS gallery, both rooks, hide skeleton on bishop
+PASS corrective step on/off, same pose time and HD pair, mobile controls, reset on exit
 PASS offline file SD {'width': 960, 'height': 540}
 PASS offline file HD {'width': 360, 'height': 640}
 PASS HTTP, single deferred pack HD {'width': 960, 'height': 540}
@@ -14,4 +15,4 @@ PASS  unarmed duel, six contact stops, rewind, resume, comparison settings and l
 PASS  rook grip, three impacts, seek, macro, 100/120% squeeze, reset, gallery and game
 PASS  360 × 640 touch board, move and undo
 PASS  WebGL disabled, flat board, checkmate and undo
-PASS  offline file, no page errors or HTTP requests (138.1s)
+PASS  offline file, no page errors or HTTP requests (116.4s)

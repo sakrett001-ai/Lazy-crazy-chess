@@ -4,7 +4,7 @@ import math
 import os
 from playwright.sync_api import sync_playwright
 
-from hd import FULL, hit_targets
+from hd import FULL, PAIR, hit_targets
 
 
 def review(page):
@@ -100,6 +100,52 @@ def review(page):
     tap('[data-piece=b]')
     assert page.is_hidden('#skeleton') and page.is_hidden('#rigLayer') and state()['rig'] is None
     print('PASS gallery, both rooks, hide skeleton on bishop')
+
+    def recovery(t, phase):
+        v = skeleton('b')
+        assert v['paused'] and abs(v['time'] - t) < 1e-8 and v['rig']['overhead']
+        assert v['render']['hd'] and sorted(v['render']['skins']) == PAIR
+        assert v['fen'] == start['fen']
+        motion = v['rig']['motion']
+        assert math.isfinite(motion['speed']) and math.isfinite(motion['margin'])
+        step = motion['recovery']
+        assert (step['phase'] if step else None) == phase, motion
+        assert page.get_attribute('#assist', 'aria-pressed') == ('true' if phase else 'false')
+        return motion
+
+    page.set_viewport_size({'width': 360, 'height': 640})
+    tap('[data-tab=duels]')
+    tap('#recoveryLab')
+    contact = 6.505
+    recovery(contact, 'brace')
+    hit_targets(page, targets + ['#assist', '#footCam', '#seek'])
+    tap('#assist')
+    recovery(contact, None)
+    tap('#assist')
+    recovery(contact, 'brace')
+    page.eval_on_selector('#seek', '''(slider, t) => {
+      slider.value = Math.round(t * slider.max / chessView().duration);
+      slider.dispatchEvent(new Event('input'));
+    }''', contact + .125)
+    now = state()['time']
+    assert abs(now - contact - .125) < .001
+    step = recovery(now, 'step')
+    tap('#assist')
+    assert recovery(now, None)['point'] != step['point']
+    tap('#assist')
+    assert recovery(now, 'step') == step
+    tap('#assist')
+    tap('#skip')
+    assert state()['mode'] == 'board' and state()['fen'] == start['fen']
+    assert page.is_hidden('#assist')
+    tap('#recoveryLab')
+    recovery(contact, 'brace')
+    tap('#skip')
+    tap('#stanceLab')
+    assert page.is_hidden('#assist') and skeleton('w')['time'] == 0
+    tap('#skip')
+    assert state()['fen'] == start['fen']
+    print('PASS corrective step on/off, same pose time and HD pair, mobile controls, reset on exit')
 
 
 if __name__ == '__main__':

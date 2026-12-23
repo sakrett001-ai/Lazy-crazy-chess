@@ -8,7 +8,61 @@ const axes=[
 const sides=['left','right'];
 const ink='#101422',paper='#fff9ed',alert='#ffb454',accent='#77f1ed';
 
-export function paintSkeleton(canvas,fighters,camera,readings,selected=0,support=[],overhead=false){
+const gold='#ffda7d',rose='#ff9dce',mint='#acffbf';
+const decimal=x=>x.toFixed(1).replace('.',',');
+function centimetres(value){
+ if(!Number.isFinite(value))return '—';
+ const n=Math.round(value*METRES*1000)/10;
+ return (n<0?'−':n>0?'+':'')+decimal(Math.abs(n))+' см';
+}
+
+function stancePanel(c,w,h,name,b,m,activation){
+ const small=w<900||h<=520,short=h<410&&w>h;
+ const fs=short?11:small?12:14;
+ const width=Math.min(w-16,short?202:small?222:260);
+ const row=short?16:small?19:23,pad=small?10:13;
+ const height=(short?4:5)*row+20,left=small?9:18;
+ // The caption is hidden up to 690px. Share the toolbar row if it fits.
+ const top=w>=565&&w<=690&&w>h?6:h<=550&&w>h?51:w<=755?47:69;
+ const speed=Number.isFinite(m?.speed)?decimal(m.speed)+' м/с':'';
+ const feet=b.feet.map(p=>p.points.length===4?'стопа':p.plant?'край':'—');
+ const standing=feet.every(x=>x==='—')?'Нет опоры':'Лев. '+feet[0]+'    Прав. '+feet[1];
+ const r=m?.recovery;
+ const phase={
+  brace:'Перенос веса',step:r?.foot===0?'Шаг левой ногой':'Шаг правой ногой',
+  catch:'Опора восстановлена',miss:'За краем опоры'
+ }[r?.phase];
+ const status=phase||standing;
+ c.save();c.translate(left,top);
+ c.fillStyle='#101422f2';c.strokeStyle='#f6e6be54';c.lineWidth=1;
+ c.beginPath();c.roundRect(.5,.5,width-1,height-1,9);c.fill();c.stroke();
+ c.textBaseline='middle';
+ const y=i=>8+(i+.5)*row+(i>2?5:0);
+ function label(str,x,i,tone=paper,bold=false,align='left',size=fs){
+  c.fillStyle=tone;c.textAlign=align;c.font=(bold?'bold ':'')+size+'px Arial,sans-serif';
+  c.fillText(str,x,y(i));
+ }
+ label(name,pad,0,accent,true,'left',fs+1);
+ label(speed,width-pad,0,paper,true,'right',fs+1);
+ // The symbols mirror the projection markers, including for colour-blind players.
+ c.fillStyle=gold;c.beginPath();c.arc(pad+4,y(1),3.8,0,2*Math.PI);c.fill();
+ c.save();c.translate(pad+4,y(2));c.rotate(Math.PI/4);
+ c.strokeStyle=rose;c.lineWidth=1.8;c.strokeRect(-3,-3,6,6);c.restore();
+ for(const [i,key,dist] of [[1,'Запас опоры',b.margin],[2,'С учётом скорости',m?.margin]]){
+  label(key,pad+16,i,'#e4e8f0');
+  label(centimetres(dist),width-pad,i,dist<0?alert:paper,true,'right');
+ }
+ c.fillStyle='#ffffff35';c.fillRect(pad,10+row*3,width-2*pad,1);
+ label(status,pad,3,r?.phase==='miss'?alert:phase?mint:accent,true);
+ if(short){c.restore();return}
+ const mass=String(Math.round(b.mass*10)/10).replace('.',',')+' кг';
+ const tension=Number.isFinite(activation)?'Напряжение '+Math.round(activation*100)+'%':'';
+ label(mass,pad,4,'#c5cede',false,'left',fs-1);
+ label(tension,width-pad,4,'#c5cede',false,'right',fs-1);
+ c.restore();
+}
+
+export function paintSkeleton(canvas,fighters,camera,readings,selected=0,support=[],overhead=false,motion=null){
  const w=canvas.clientWidth,h=canvas.clientHeight;
  if(!w||!h)return;
  const d=Math.min(window.devicePixelRatio||1,2.5);
@@ -31,7 +85,7 @@ export function paintSkeleton(canvas,fighters,camera,readings,selected=0,support
   const chosen=i===selected,j=fighters[i].joints;
   const color=chosen?accent:paper;
   const dots=[],b=support[i],ax=fighters[i].axial;
-  const gold='#ffda7d';
+  const m=overhead&&chosen?motion?.[i]:null;
   function stroke(points,tone,width,fill){
    if(!points.length||points.some(p=>!p))return;
    c.beginPath();line(...points);
@@ -66,6 +120,20 @@ export function paintSkeleton(canvas,fighters,camera,readings,selected=0,support
     if(pts.length===4)[pts[2],pts[3]]=[pts[3],pts[2]];
     stroke(pts,color,2.2,chosen?'#60efdf66':'#fffbea45');
     for(const p of pts)dot(p,2.7,color);
+   }
+  }
+  if(b&&m?.recovery?.target){
+   const r=m.recovery,shoe=b.feet[r.foot],goal=project(r.target);
+   if(shoe&&goal){
+    const contact=project(shoe.heel.clone().lerp(shoe.toe,.5));
+    const tone=r.phase==='miss'?alert:mint;
+    const radius=w<700?9:13;
+    c.save();c.setLineDash([4,4]);
+    stroke([contact,goal],ink,4);stroke([contact,goal],tone,2);
+    c.beginPath();c.arc(...goal,radius,0,Math.PI*2);
+    c.strokeStyle=ink;c.lineWidth=4;c.stroke();
+    c.strokeStyle=tone;c.lineWidth=2.4;c.stroke();
+    c.restore();dot(goal,3.5,tone);
    }
   }
   c.beginPath();
@@ -110,6 +178,26 @@ export function paintSkeleton(canvas,fighters,camera,readings,selected=0,support
     stroke([a,p],ink,3.6);stroke([a,p],gold,1.9);c.setLineDash([]);
     if(b.margin<0)stroke([p,project(b.nearest)],alert,2);
     dot(p,5.7,gold);
+    if(m?.point&&Number.isFinite(m.margin)&&p){
+     const dst=project(m.point);
+     if(dst){
+      // Never pull an off-screen XCoM inside the stance. Clip its ray to
+      // the viewport, leaving the marker at the true projected coordinate.
+      c.save();c.beginPath();c.rect(0,0,w,h);c.clip();
+      const dx=dst[0]-p[0],dy=dst[1]-p[1],distance=Math.hypot(dx,dy);
+      const r=w<700?7.5:9;
+      if(distance>r+6){
+       const link=[[p[0]+dx*6/distance,p[1]+dy*6/distance],
+                   [dst[0]-dx*r/distance,dst[1]-dy*r/distance]];
+       stroke(link,ink,4);stroke(link,rose,2);
+      }
+      const [x,y]=dst;
+      const diamond=[[x,y-r],[x+r,y],[x,y+r],[x-r,y],[x,y-r]];
+      stroke(diamond,ink,4);stroke(diamond,rose,2.3);
+      if(distance>r+6)dot(dst,3,rose);
+      c.restore();
+     }
+    }
    }
    dot(a,6.5,gold);dot(a,1.6,ink);
   }
@@ -123,32 +211,8 @@ export function paintSkeleton(canvas,fighters,camera,readings,selected=0,support
  const wide=w<560&&h>=w,small=h<=500||w<850;
  const b=support[selected],name=white?'Белая ладья':'Чёрная ладья';
  if(overhead&&b){
-  const tiny=w<600||h<=420;
-  const pads=b.feet.map(x=>x.points.length===4?'стопа':x.plant?'край':'—');
-  const stance=pads.every(p=>p==='—')?'Нет опоры':pads.join('  /  ');
-  const margin=b.margin==null?'—':(b.margin>=0?'+':'−')+Math.abs(b.margin*METRES*100).toFixed(1).replace('.',',')+' см';
-  const n=Math.round(100*f.axial.activation);
-  const rows=[
-   [name,Math.round(b.mass*10)/10+' кг',accent],
-   ['Левая / правая',stance,paper],
-   ['До края опоры',margin,b.margin<0?alert:accent],
-   ['Напряжение',n+'%',paper],
-   ['● Центр масс','▱  Опора',accent]
-  ];
-  const boxW=tiny?209:256,row=tiny?18:23,fs=tiny?11:14;
-  const boxH=rows.length*row+16;
-  c.save();c.translate(tiny?9:18,w<600?48:h<430?10:73);
-  c.fillStyle='#101422ea';c.strokeStyle='#f6e6be54';
-  c.beginPath();c.roundRect(0,0,boxW,boxH,8);c.fill();c.stroke();
-  c.textBaseline='middle';
-  rows.forEach(([label,val,tone],i)=>{
-   const y=8+row*(i+.5);
-   c.fillStyle=i===4?'#ffda7d':i?'#e3e7ed':accent;c.textAlign='left';
-   c.font=(i?'':'bold ')+fs+'px Arial,sans-serif';c.fillText(label,11,y);
-   c.fillStyle=tone;c.textAlign='right';c.font='bold '+fs+'px Arial,sans-serif';
-   c.fillText(String(val).replace('.',','),boxW-11,y);
-  });
-  c.restore();return;
+  stancePanel(c,w,h,name,b,motion?.[selected],f.axial?.activation);
+  return;
  }
  const width=wide?Math.min(w-16,385):small?178:227;
  const unit=wide?21:small?19:24;

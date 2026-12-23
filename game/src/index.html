@@ -26,6 +26,7 @@
 </div>
 <div id="transport" hidden>
 <input type="range" aria-label="Перемотка поединка" id="seek" min="0" max="10000" step="1" value="0">
+<button id="assist" hidden aria-pressed="true" aria-label="Коррекция шага после удара">С коррекцией</button>
 <button id="macro" hidden>Кисть</button><button id="moment" hidden>Удар</button><button id="pause">Пауза</button><button id="slow">×1</button><button id="skip">Пропустить</button></div>
 <div id="inspector" hidden><button id="angleL" aria-label="Повернуть влево">‹</button><button id="zoom">Портрет</button><button id="hands">Кисти</button><button id="angleR" aria-label="Повернуть вправо">›</button></div>
 </div>
@@ -47,7 +48,9 @@
  <small>Ладьи · Таран, локти и борьба щитов</small>
  <svg width="25" height="25" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="12" stroke="currentColor" fill="none"/><path fill="currentColor" d="M11 8.6 19 14l-8 5.4Z"/></svg>
 </button>
-<div id="labs"><button id="stanceLab"><b>Опора и шаг</b><span>Центр масс и следы стоп</span></button>
+<div id="labs">
+<button id="recoveryLab"><b>Шаг после удара</b><span>Сравните, как чёрная ладья держит равновесие при обычном и ускоренном отходе.</span></button>
+<button id="stanceLab"><b>Опора и шаг</b><span>Центр масс и следы стоп</span></button>
 <button id="jointLab"><b>Проверить суставы</b><span>Скелет и углы</span></button></div>
 <div id="bench">
  <small>ЛАДЬЯ × ЛАДЬЯ</small><h2>Испытание хвата</h2>

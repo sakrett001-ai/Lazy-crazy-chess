@@ -123,6 +123,20 @@ body:not(.review) #world #controls :is(#prevTick,#nextTick){display:none}
 #labs #stanceLab{color:#ffdf99;background:#352c21;border-color:#83653a}
 #labs #stanceLab:hover{background:#493a2a}
 #labs #stanceLab span{color:#efdec7}
+#labs #recoveryLab{grid-column:1/-1;background:#332632;border-color:#865476;color:#ffb9dc}
+#labs #recoveryLab:hover{background:#482f42}
+#labs #recoveryLab span{color:#f2dce9}
+#world #transport #assist{min-width:7em}
+#world #transport #assist[aria-pressed=true]{border-color:#a5ecc0;color:#acffbf;background:#16312bee}
+@media(max-width:405px){
+ #world #transport:has(#assist:not([hidden])) button{font-size:12px;padding-inline:4px;min-width:30px}
+ #world #transport #assist{min-width:5.8em}
+}
+@media(max-width:355px){
+ #world #transport:has(#assist:not([hidden])){gap:2px}
+ #world #transport:has(#assist:not([hidden])) button{padding-inline:2px}
+ #world #transport #assist{width:6.8em;white-space:normal;line-height:1.08}
+}
 [data-mode=fight] #footCam:not([hidden]){padding-inline:6px}
 [data-mode=fight]:has(#footCam:not([hidden])) #caption{max-width:calc(100% - 387px)}
 @media(max-width:690px){[data-mode=fight]:has(#footCam:not([hidden])) #caption{display:none}}
