@@ -83,6 +83,8 @@ function upper(f,o){
  const j=f.joints,k=key(f),{load=0,hit=0,swing=0,brace=0,recoil=0,duck=0,stun=0,collapse=0,
    gait=0,run=false,guard=0,open=0,turn=0,phase=0,attack=combat[k],shot=false,breath=0,glance=0,tilt=0}=o;
  const horse=k==='n',heavy=k==='r'||k==='k',cross=k==='q'&&((!guard&&!collapse)||shot);
+ // Reset the HD attacker's small upper-body reach adjustment on every pose.
+ if(f.hd){j.torso.position.x=0;j.torso.position.z=0;}
  const ram=attack==='ram',cut=['hammer','sword','cut'].includes(attack);
  const moving=sin(phase*tau)*gait,sw=moving*(run?.34:.21),live=1-collapse;
  const pitch=((o.exert||0)+.038+breath*.012+(run?.20:.04)*gait+.105*guard+.20*hit-.49*recoil+.43*duck+.16*stun+.1*load)*live;
@@ -444,6 +446,19 @@ function insideFight(t,A,B,beats,release,finish){
    const tuck=e.rising?V(.74,-.43,-.55):V(.58,.69,-.47);
    rotateTo(j.rightFore,world(j.weapon).sub(p),tuck,w);
    j.weapon.quaternion.slerp(qrot(.15,.22,-.45),w);
+   if(A.hd&&B.hd){
+    // The HD couters and breastplates have different profiles. Stop the
+    // attacker's lean at the measured surface, keeping planted feet fixed.
+    // Convert the cuirass normal into the attacker's local coordinates.
+    const white=A.color==='w';
+    const mm=white?(e.rising?56:39):(e.rising?22:3);
+    // Take the curved elbow guard around the belly of the cuirass as
+    // the arm folds. The correction vanishes before contact.
+    const arc=e.rising?(white?14:29)*pulse(d,-.147,-.071,-.009):0;
+    const normal=V(0,0,1).applyQuaternion(A.joints.torso.getWorldQuaternion(new Quaternion()));
+    normal.applyQuaternion(B.root.getWorldQuaternion(new Quaternion()).invert());
+    j.torso.position.addScaledVector(normal,(w*mm+arc)/(1000*METRES));
+   }
   }else if(e.kind==='drive'){
    const w=ease(d,-.44,-.194)*(1-ease(d,e.duration+.165,e.duration+.413));
    if(!w)continue;
@@ -464,7 +479,7 @@ function insideFight(t,A,B,beats,release,finish){
 
 function mark(actor,victim,e){
  if((e.brawl||e.riposte)&&e.kind==='ram')
-  return world(victim.joints.torso,V(0,.214,.126).multiplyScalar(victim.scale));
+  return world(victim.joints.torso,V(0,.214,victim.hd?(victim.color==='w'?.142:.125):.126).multiplyScalar(victim.scale));
  if(e.kind==='parry'){
   const c=world(actor.joints.rightArm),d=world(victim.joints.rightArm);
   const a=(length[key(actor)]+.344)*scale(actor);
@@ -564,6 +579,7 @@ function perform(f,path,beats,side,t,final){
   f.root.updateWorldMatrix(true,true);
   f.root.traverseVisible(mesh=>{
    if(!mesh.isMesh||mesh.userData.flexible)return;
+   if(mesh.isSkinnedMesh){low=Math.min(low,mesh.userData.floor(mesh));return;}
    const m=mesh.matrixWorld.elements,p=mesh.geometry.attributes.position;
    for(let i=0;i<p.count;i++)low=Math.min(low,m[1]*p.getX(i)+m[5]*p.getY(i)+m[9]*p.getZ(i)+m[13]);
   });

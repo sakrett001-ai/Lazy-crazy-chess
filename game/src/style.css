@@ -101,3 +101,9 @@ body:not([data-mode=board]) #world #controls :is(#flip,#top){display:none}
 #brawl span{display:block;font:600 23px/1.2 Oswald,sans-serif}
 #brawl small{display:block;margin-top:5px;font-size:12px;letter-spacing:0;text-transform:none;color:#ffe7ce}
 #brawl svg{position:absolute;top:50%;right:13px;transform:translateY(-50%)}
+
+body:not(.review) #world #controls :is(#prevTick,#nextTick){display:none}
+#world #controls :is(#prevTick,#nextTick){font:24px/1 sans-serif}
+.review #stage{cursor:grab}.review #stage:active{cursor:grabbing}
+[data-mode=fight] #caption{max-width:calc(100% - 184px);line-height:1.15}
+@media(max-width:540px){[data-mode=fight] #caption{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:calc(100% - 160px)}}

@@ -8,6 +8,9 @@
 <div id="stage"><div id="load">Расставляем фигуры…</div></div>
 <div id="squares" aria-label="Шахматная доска"></div>
 <div id="controls">
+ <button id="prevTick" aria-label="Назад на 1/120 секунды" title="Назад на 1/120 с (,)">‹</button>
+ <button id="nextTick" aria-label="Вперёд на 1/120 секунды" title="Вперёд на 1/120 с (.)">›</button>
+ <button id="detail" hidden aria-pressed="false" title="Детализация ладей">HD</button>
  <button id="flip" title="Перевернуть доску" aria-label="Перевернуть доску"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14-5L3 9m0-6v6h6M4 13a8 8 0 0 0 14 5l3-3m0 6v-6h-6"/></svg></button>
  <button id="top" title="Вид сверху" aria-label="Вид сверху"><svg viewBox="0 0 24 24"><path d="M3 5h18v14H3zM9 5v14m6-14v14M3 12h18"/></svg></button>
  <button id="sound" title="Переключить звук" aria-label="Звук" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 8q4 4 0 8M19 5q7 7 0 14"/></svg></button>
@@ -56,4 +59,4 @@
 </aside>
 <dialog id="confirm"><h2>Начать заново?</h2><p>Текущая партия будет сброшена.</p><form method="dialog" class="row"><button>Назад</button><button id="reset" class="primary">Начать</button></form></dialog>
 <dialog id="promotion"><h2>Превращение пешки</h2><div id="choices"></div><form method="dialog"><button>Назад</button></form></dialog>
-<script>/*GAME*/</script></body></html>
+<!--PACK--><script>/*GAME*/</script></body></html>

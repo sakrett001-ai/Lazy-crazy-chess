@@ -1,3 +1,5 @@
+import {dressRook} from './rooks.mjs';
+import {arenaMaterial} from './cel.mjs';
 import {heading} from './travel.mjs';
 import {ink} from './ink.mjs';
 import * as T from 'three';
@@ -162,11 +164,18 @@ export function stage(element){
  const shadeMat=shade(),pool=new Map(),actors=new Map(),feet=new T.InstancedMesh(shadow,shadeMat,32);
  game.add(feet);feet.frustumCulled=false;
  const tmp=new T.Object3D(),stillMat=new T.MeshStandardMaterial({vertexColors:true,metalness:.10,roughness:.7,side:T.DoubleSide});
+ const floor=fight.children.filter(o=>o.isInstancedMesh).map(o=>[o,o.material]);
+ const polished=arenaMaterial();
+ let suits=null,detailed=true,usingHD=false;
  const fx=effects(fight);let finish;
  const weaponShade=mesh(fight,shadow,shadeMat);weaponShade.scale.set(.58,.38,1);
- const wristCamera={offset:V(-.30,-.15,-.253)};
+ const wristCamera={offset:V(-.212,-.078,-.320)};
 
- function cinematic(){(finish??=ink(renderer))(scene,camera)}
+ function cinematic(){
+  usingHD=!!(mode==='fight'?(A.hd||B.hd):hero.hd);
+  for(const [o,old] of floor)o.material=usingHD?polished:old;
+  (finish??=ink(renderer))(scene,camera);
+ }
  let width,height,aspect,mode,plan,A,B,hero,brawl;
  function enter(m){
   mode=m;game.visible=m==='board';cast.visible=m==='cast';fight.visible=m==='fight';
@@ -180,9 +189,10 @@ export function stage(element){
   renderer.setSize(w,h);camera.aspect=aspect;camera.updateProjectionMatrix();
  }
  function actor(t,c){
-  const id=t+c;
+  const high=mode!=='board'&&suits&&t==='r'&&detailed;
+  const id=t+c+(high?'-hd':'');
   if(!actors.has(id)){
-   const f=createFighter(t,c);f.shade=mesh(f.root,shadow,shadeMat);
+   const f=createFighter(t,c);if(high)dressRook(f,suits[c]);f.shade=mesh(f.root,shadow,shadeMat);
    f.root.remove(f.shade);f.shade.scale.set(.91, t==='n'?1.46:.65,1);
    actors.set(id,f);
   }
@@ -246,6 +256,7 @@ export function stage(element){
   const head=hero.joints.head.getWorldPosition(V()),hand=hero.joints.weapon.getWorldPosition(V());
   let aim=V(0,head.y*.52,0),distance=Math.max((head.y+.56)*2.26,2.64/aspect),lift=.16;
   if(focus==='face'){aim=head.add(V(0,.112*hero.scale,0));distance=Math.max(.808,.77/aspect)*hero.scale;lift=.035}
+  if(focus==='face'&&hero.hd){aim.y-=.064;distance*=.84}
   if(focus==='grip'||focus==='guard'){
    aim=focus==='grip'?hand:hero.joints.guard.getWorldPosition(V());
    distance=Math.max(.57,.54/aspect)*hero.scale;lift=.15;
@@ -261,8 +272,21 @@ export function stage(element){
   plan=duelPlan(A.type,B.type,Math.max(Math.abs(d.x),Math.abs(d.z)),variant,setting?.level,1,setting?.strength);
   plan.sample(0,A,B);brawl=closeCombat(plan,A,B);return plan;
  }
- function frame(t,macro=false){
-  resize();plan.sample(t,A,B);
+ function frame(t,macro=false,orbit=null){
+  function orbitAround(aim){
+   if(!orbit||!(orbit.yaw||orbit.zoom))return;
+   const delta=camera.position.clone().sub(aim);
+   delta.applyAxisAngle(V(0,1,0),orbit.yaw).multiplyScalar(Math.exp(orbit.zoom));
+   camera.position.copy(aim).add(delta);camera.lookAt(aim);
+  }
+  resize();
+  for(const f of [A,B]){
+   const next=actor(f.type,f.color);
+   if(next===f)continue;
+   detach(f);attach(next,fight);
+   if(A===f)A=next;else B=next;
+  }
+  plan.sample(t,A,B);
   for(const f of [A,B]){
    f.shade.position.set(f.root.position.x,.006,f.root.position.z);
    f.shade.rotation.y=pi/2;
@@ -281,7 +305,7 @@ export function stage(element){
   if(macro){
    const aim=B.joints.weapon.getWorldPosition(V());
    camera.position.copy(aim).add(wristCamera.offset);
-   camera.lookAt(aim);cinematic();return;
+   camera.lookAt(aim);orbitAround(aim);cinematic();return;
   }
   const fade=smooth(bound((df+.47)/.47))*(1-smooth(bound((df-.08)/.52)));
   const left=A.root.position,right=B.root.position;
@@ -314,10 +338,19 @@ export function stage(element){
     arc+=(.015-arc)*charge-.32*push;
    }
   }
+  if(brawl&&df>0){
+   // Let the camera follow the dropped hammer as well as the collapsed shield.
+   const settle=smooth(bound(df/.87));
+   focus.x+=.29*settle; focus.y-=.118*settle;
+   lift-=.062*settle;distance+=.40*settle;
+  }
   camera.position.set(center+distance*Math.sin(arc),focus.y+distance*lift,distance*Math.cos(arc));
   camera.lookAt(focus);camera.rotateZ(.019*Math.sin(2*t)+bump*.017*Math.cos(t*93));
   camera.position.x+=.026*bump*Math.sin(123*t);camera.position.y+=.021*bump*Math.sin(101*t);
-  cinematic();
+  orbitAround(focus);cinematic();
  }
- return {board,start,frame,inspect,stats:()=>({...renderer.info.render})};
+ return {board,start,frame,inspect,
+   models(data){suits=data},detail(value){detailed=value},
+   stats:()=>({...renderer.info.render,hd:mode!=='board'&&usingHD,
+    skins:mode==='fight'?[A,B].filter(f=>f.hd).map(f=>f.hd.name):mode==='cast'&&hero?.hd?[hero.hd.name]:[]})};
 }

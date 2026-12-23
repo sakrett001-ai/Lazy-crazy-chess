@@ -1,3 +1,4 @@
+import {loadRooks} from './rooks.mjs';
 import {duration} from './travel.mjs';
 import {Game,DEMOS,demo,PROMOTIONS} from './rules.mjs';
 import {sound} from './sound.mjs';
@@ -15,6 +16,14 @@ const profiles={
  k:['Командир','Ответный удар','Кованая перчатка защищает запястье. Король держит щит у корпуса, отводит клинок противника и отвечает мечом.']
 };
 let view;
+const orbit={yaw:0,zoom:0};
+function resetOrbit(){
+ orbit.yaw=orbit.zoom=0;drag=null;
+ document.body.classList.toggle('review',!!record&&paused);
+}
+function nudge(direction){
+ if(record&&paused)seekTo(time+direction/120);
+}
 try{view=stage($('stage'))}catch(e){console.warn('Резервный режим',e)}
 if(!view){
  $('stage').replaceChildren();$('top').hidden=true;$('cinema').value='off';$('cinema').disabled=true;
@@ -107,8 +116,9 @@ function schedule(){
   cpuTimer=setTimeout(()=>{if(busy||tab!=='game'||!cpu())return;const m=game.choose();if(m)play(m.from,m.to,m.promotion)},520);
 }
 function idle(){
+ $('detail').hidden=true;
  cancelAnimationFrame(job);sound.stop();lock(false);record=null;selected=null;paused=false;time=0;
- $('telemetry').hidden=true;inspection=false;closeUp=null;
+ resetOrbit();$('telemetry').hidden=true;inspection=false;closeUp=null;
  $('caption').textContent='';$('transport').hidden=true;$('inspector').hidden=true;
  document.body.dataset.mode='board';board();info();schedule();
 }
@@ -175,10 +185,48 @@ $('brawl').onclick=()=>{
  showFight(g.play(s.from,s.to),false,{level:'heavy',strength:[1,1,1,1,1],showcase:true});
 };
 const nextBeat=()=>highlights.find(h=>h.at>time+.006)??highlights[0];
+// Web build fetches a separate file only on the first rook close-up.
+ // The standalone edition reads the same payload locally, also on demand.
+const canLoad=!!$('rook-pack')||['http:','https:'].includes(location.protocol);
+let models='idle',high=true;
+function refreshDetail(){
+ if(record)drawFight();else if(tab==='cast')inspect();
+}
+function needRooks(on){
+ const el=$('detail');
+ el.hidden=!on||!canLoad;
+ if(el.hidden)return;
+ if(models==='idle'){
+  document.body.dataset.detail=models='loading';
+  loadRooks().then(data=>{
+   view.models(data);
+   document.body.dataset.detail=models='ready';
+   refreshDetail();
+  },e=>{
+   console.warn('Пакет ладей не открылся',e);
+   document.body.dataset.detail=models='error';
+   refreshDetail();
+  });
+ }
+ const ready=models==='ready';
+ el.disabled=models==='loading';
+ el.textContent=ready?(high?'HD':'SD'):el.disabled?'…':'↻ HD';
+ el.classList.toggle('active',ready&&high);
+ el.setAttribute('aria-pressed',String(ready&&high));
+ el.title=ready?(high?'Показать упрощённые модели':'Вернуть детальные модели'):
+  el.disabled?'Загружаем ладей':'Повторить загрузку моделей';
+ el.setAttribute('aria-label',el.title);
+}
+$('detail').onclick=()=>{
+ if(models==='error')models='idle';
+ else{high=!high;view.detail(high)}
+ refreshDetail();
+};
 function drawFight(){
+ needRooks(record.piece==='r'||record.victim.type==='r');
  const snap=plan.weapons.reading(time);
  const near=(inspection||highlights.length>0)&&(closeUp??(time-snap.at>.012&&time-snap.at<.205));
- view.frame(time,near);
+ view.frame(time,near,paused?orbit:null);
  $('seek').value=Math.round(time/plan.duration*10000);
  if(highlights.length){
   $('moment').textContent=nextBeat().name;
@@ -235,7 +283,7 @@ function showFight(m,inGame=false,setting=null){
  $('macro').classList.remove('active');$('macro').textContent='Кисть';
  if(inspection)$('caption').textContent='Ладьи  ·  '+({light:'Лёгкий',medium:'Средний',heavy:'Сильный'})[setting.level]+' удар'+(setting.strength.every(k=>k===setting.strength[0])?'  ·  Хват '+Math.round(100*setting.strength[0])+'%':'  ·  Свой хват');
  rate=inGame&&$('cinema').value==='quick'?2:1;
- paused=false;time=0;cue=0;lastFrame=performance.now();
+ paused=false;time=0;cue=0;resetOrbit();lastFrame=performance.now();
  $('pause').textContent='Пауза';$('slow').textContent='×'+rate;
  sound.play('start',.6);frame(lastFrame);
 }
@@ -245,6 +293,7 @@ function exitFight(){
 }
 function frame(now){
  if(!record)return;
+ if(models==='loading'&&!$('detail').hidden&&!paused){lastFrame=now;job=requestAnimationFrame(frame);return}
  const dt=Math.min(.145,Math.max(0,now-lastFrame)/1000);lastFrame=now;
  const slow=Math.abs(time-plan.finish)<.105&&rate===1;
  const contact=plan.weapons.monitored;
@@ -268,6 +317,7 @@ function frame(now){
 }
 $('pause').onclick=()=>{
  paused=!paused;$('pause').textContent=paused?'Дальше':'Пауза';
+ resetOrbit();
  if(paused){cancelAnimationFrame(job);sound.stop()}else{lastFrame=performance.now();job=requestAnimationFrame(frame)}
 };
 $('slow').onclick=()=>{rate=rate===1?.5:rate===.5?2:1;$('slow').textContent='×'+rate};
@@ -291,6 +341,7 @@ for(const [i,d] of DEMOS.entries()){
  $('scenes').append(b);
 }
 function inspect(){
+ needRooks(role==='r');
  view.inspect(role,team,yaw,focus,stance,phase);
  $('zoom').classList.toggle('active',focus==='face');$('zoom').textContent=focus==='face'?'В рост':'Портрет';
  $('hands').classList.toggle('active',['guard','grip'].includes(focus));
@@ -317,8 +368,23 @@ $('hands').onclick=()=>{
  focus=focus==='grip'?'guard':focus==='guard'?'all':'grip';
  yaw=focus==='guard'?-1.86:focus==='grip'?.88:.39;inspect()
 };
-$('stage').onpointerdown=e=>{if(tab==='cast'){drag=[e.clientX,yaw];$('stage').setPointerCapture(e.pointerId)}};
-$('stage').onpointermove=e=>{if(drag){yaw=drag[1]+(e.clientX-drag[0])*.013;inspect()}};
+$('prevTick').onclick=()=>nudge(-1);
+$('nextTick').onclick=()=>nudge(1);
+$('stage').onpointerdown=e=>{
+ if(!e.isPrimary||!(tab==='cast'||record&&paused))return;
+ drag=[e.clientX,yaw,e.clientY,orbit.yaw,orbit.zoom];
+ $('stage').setPointerCapture(e.pointerId);
+};
+$('stage').onpointermove=e=>{
+ if(!drag||!e.isPrimary)return;
+ const dx=(e.clientX-drag[0])*.013;
+ if(record&&paused){
+  orbit.yaw=drag[3]-dx;
+  orbit.zoom=Math.min(.64,Math.max(-1.14,drag[4]+(e.clientY-drag[2])*.005));
+  drawFight();
+ }else if(tab==='cast'){yaw=drag[1]+dx;inspect()}
+};
+$('stage').ondblclick=()=>{if(record&&paused){resetOrbit();drawFight()}};
 $('stage').onlostpointercapture=()=>drag=null;
 $('guard').onclick=()=>{cancelAnimationFrame(job);stance=stance==='guard'?'idle':'guard';phase=0;inspect()};
 $('attack').onclick=()=>{
@@ -345,6 +411,9 @@ for(const b of all('[data-tab]'))b.onclick=()=>chooseTab(b.dataset.tab);
 for(const b of all('.back'))b.onclick=()=>chooseTab('game');
 document.addEventListener('keydown',e=>{
  if(document.querySelector('dialog[open]'))return;
+ if(paused&&record&&['Comma','Period'].includes(e.code)){
+  e.preventDefault();nudge(e.code==='Comma'?-1:1);
+ }
  if(e.key==='Escape'){
   if(record)exitFight();else if(!busy)chooseTab('game');
  }
@@ -362,5 +431,5 @@ function canvasRecovery(){
 }
 idle();
 // Read-only instrumentation for offline browser checks.
-window.chessView=()=>({fen:game.fen,tab,busy,selected,mode:document.body.dataset.mode,ply:game.history.length,paused,time,variant,
+window.chessView=()=>({fen:game.fen,tab,busy,selected,mode:document.body.dataset.mode,ply:game.history.length,paused,time,variant,orbit:{...orbit},
  duration:record?plan.duration:null,highlights:record?highlights.map(h=>({...h})):[],grip:record?plan.weapons.reading(time):null,render:view?.stats()});
