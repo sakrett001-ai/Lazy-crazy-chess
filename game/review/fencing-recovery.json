@@ -1,0 +1,523 @@
+{
+  "move": "a4xf4",
+  "distance": 5,
+  "variant": 1,
+  "grip": "heavy",
+  "hz": 120,
+  "runSamples": 11,
+  "runDuration_ms": 83.3333,
+  "definitions": {
+    "comparison": "Same build, recovery disabled vs enabled. Defender only. Each interval is [impact, next action).",
+    "margin": "Signed XCoM distance to the current support boundary. Horizontal COM velocity uses a centered 100 ms window.",
+    "meanDeficit_cm": "Mean of max(0, -margin) over all samples, including those inside support.",
+    "firstRecovery_ms": "Start of first 11 consecutive nonnegative samples after a negative one, measured from impact. Null if absent. Later losses remain possible.",
+    "timing": "Milliseconds from impact. Absolute times in seconds. Planned landings include original and replacement steps.",
+    "speeds": "Peak horizontal COM speed and peak 3D ankle speed of either foot in m/s. Ankle differences use adjacent samples inside the interval."
+  },
+  "HD": [
+    {
+      "event": "shield ram",
+      "defender": "w",
+      "at_s": 2.955,
+      "next": "elbow",
+      "until_s": 3.715,
+      "off": {
+        "responsePlanned": false,
+        "plannedLandings": [
+          {
+            "at_s": 3.1434,
+            "afterHit_ms": 188.4056,
+            "recovery": false
+          },
+          {
+            "at_s": 3.3952,
+            "afterHit_ms": 440.2049,
+            "recovery": false
+          },
+          {
+            "at_s": 3.6704,
+            "afterHit_ms": 715.413,
+            "recovery": false
+          }
+        ],
+        "samples": 92,
+        "minDynamicMargin_cm": -49.374,
+        "meanDeficit_cm": 24.7555,
+        "negativeSamples": 76,
+        "negative_pct": 82.6087,
+        "firstNegative_ms": 0,
+        "firstRecovery_ms": null,
+        "peakHorizontalCOM_m_s": 1.7258,
+        "peakAnkle_m_s": 4.8968
+      },
+      "on": {
+        "responsePlanned": true,
+        "plannedLandings": [
+          {
+            "at_s": 3.1687,
+            "afterHit_ms": 213.721,
+            "recovery": true,
+            "foot": "left",
+            "liftAfterHit_ms": 89.721
+          },
+          {
+            "at_s": 3.3253,
+            "afterHit_ms": 370.3373,
+            "recovery": true,
+            "foot": "right",
+            "liftAfterHit_ms": 244.3605
+          }
+        ],
+        "samples": 92,
+        "minDynamicMargin_cm": -38.5654,
+        "meanDeficit_cm": 10.5091,
+        "negativeSamples": 50,
+        "negative_pct": 54.3478,
+        "firstNegative_ms": 0,
+        "firstRecovery_ms": 375,
+        "peakHorizontalCOM_m_s": 1.5825,
+        "peakAnkle_m_s": 2.5852
+      }
+    },
+    {
+      "event": "elbow I",
+      "defender": "w",
+      "at_s": 3.715,
+      "next": "elbow",
+      "until_s": 4.345,
+      "off": {
+        "responsePlanned": false,
+        "plannedLandings": [
+          {
+            "at_s": 3.8877,
+            "afterHit_ms": 172.7012,
+            "recovery": false
+          },
+          {
+            "at_s": 4.0987,
+            "afterHit_ms": 383.6755,
+            "recovery": false
+          },
+          {
+            "at_s": 4.311,
+            "afterHit_ms": 596.0152,
+            "recovery": false
+          }
+        ],
+        "samples": 76,
+        "minDynamicMargin_cm": -34.4983,
+        "meanDeficit_cm": 17.1177,
+        "negativeSamples": 65,
+        "negative_pct": 85.5263,
+        "firstNegative_ms": 8.3333,
+        "firstRecovery_ms": null,
+        "peakHorizontalCOM_m_s": 1.0025,
+        "peakAnkle_m_s": 3.5144
+      },
+      "on": {
+        "responsePlanned": true,
+        "plannedLandings": [
+          {
+            "at_s": 3.9548,
+            "afterHit_ms": 239.7693,
+            "recovery": true,
+            "foot": "right",
+            "liftAfterHit_ms": 126.7693
+          },
+          {
+            "at_s": 4.1368,
+            "afterHit_ms": 421.7693,
+            "recovery": true,
+            "foot": "left",
+            "liftAfterHit_ms": 301.7693
+          }
+        ],
+        "samples": 76,
+        "minDynamicMargin_cm": -32.4206,
+        "meanDeficit_cm": 10.7882,
+        "negativeSamples": 55,
+        "negative_pct": 72.3684,
+        "firstNegative_ms": 8.3333,
+        "firstRecovery_ms": 516.6667,
+        "peakHorizontalCOM_m_s": 0.9376,
+        "peakAnkle_m_s": 2.852
+      }
+    },
+    {
+      "event": "elbow II",
+      "defender": "w",
+      "at_s": 4.345,
+      "next": "drive",
+      "until_s": 5.125,
+      "off": {
+        "responsePlanned": false,
+        "plannedLandings": [
+          {
+            "at_s": 4.5395,
+            "afterHit_ms": 194.4875,
+            "recovery": false
+          },
+          {
+            "at_s": 4.7909,
+            "afterHit_ms": 445.9286,
+            "recovery": false
+          },
+          {
+            "at_s": 5.0781,
+            "afterHit_ms": 733.105,
+            "recovery": false
+          }
+        ],
+        "samples": 94,
+        "minDynamicMargin_cm": -61.6234,
+        "meanDeficit_cm": 24.9367,
+        "negativeSamples": 80,
+        "negative_pct": 85.1064,
+        "firstNegative_ms": 0,
+        "firstRecovery_ms": null,
+        "peakHorizontalCOM_m_s": 1.8043,
+        "peakAnkle_m_s": 6.0504
+      },
+      "on": {
+        "responsePlanned": true,
+        "plannedLandings": [
+          {
+            "at_s": 4.531,
+            "afterHit_ms": 185.9921,
+            "recovery": true,
+            "foot": "left",
+            "liftAfterHit_ms": 61.9921
+          },
+          {
+            "at_s": 4.6839,
+            "afterHit_ms": 338.8756,
+            "recovery": true,
+            "foot": "right",
+            "liftAfterHit_ms": 207.5664
+          }
+        ],
+        "samples": 94,
+        "minDynamicMargin_cm": -51.5299,
+        "meanDeficit_cm": 10.8621,
+        "negativeSamples": 42,
+        "negative_pct": 44.6809,
+        "firstNegative_ms": 0,
+        "firstRecovery_ms": 341.6667,
+        "peakHorizontalCOM_m_s": 1.1678,
+        "peakAnkle_m_s": 3.5859
+      }
+    },
+    {
+      "event": "shield counter",
+      "defender": "b",
+      "at_s": 6.505,
+      "next": "finish",
+      "until_s": 7.405,
+      "off": {
+        "responsePlanned": false,
+        "plannedLandings": [
+          {
+            "at_s": 6.7618,
+            "afterHit_ms": 256.8224,
+            "recovery": false
+          },
+          {
+            "at_s": 6.9638,
+            "afterHit_ms": 458.7831,
+            "recovery": false
+          }
+        ],
+        "samples": 108,
+        "minDynamicMargin_cm": -128.2365,
+        "meanDeficit_cm": 37.5039,
+        "negativeSamples": 66,
+        "negative_pct": 61.1111,
+        "firstNegative_ms": 0,
+        "firstRecovery_ms": 550,
+        "peakHorizontalCOM_m_s": 4.4564,
+        "peakAnkle_m_s": 8.6354
+      },
+      "on": {
+        "responsePlanned": true,
+        "plannedLandings": [
+          {
+            "at_s": 6.744,
+            "afterHit_ms": 238.9539,
+            "recovery": true,
+            "foot": "left",
+            "liftAfterHit_ms": 35.664
+          },
+          {
+            "at_s": 6.959,
+            "afterHit_ms": 453.9539,
+            "recovery": true,
+            "foot": "right",
+            "liftAfterHit_ms": 248.9539
+          }
+        ],
+        "samples": 108,
+        "minDynamicMargin_cm": -105.104,
+        "meanDeficit_cm": 33.86,
+        "negativeSamples": 59,
+        "negative_pct": 54.6296,
+        "firstNegative_ms": 0,
+        "firstRecovery_ms": 491.6667,
+        "peakHorizontalCOM_m_s": 3.0494,
+        "peakAnkle_m_s": 6.7461
+      }
+    }
+  ],
+  "SD": [
+    {
+      "event": "shield ram",
+      "defender": "w",
+      "at_s": 2.955,
+      "next": "elbow",
+      "until_s": 3.715,
+      "off": {
+        "responsePlanned": false,
+        "plannedLandings": [
+          {
+            "at_s": 3.1434,
+            "afterHit_ms": 188.4056,
+            "recovery": false
+          },
+          {
+            "at_s": 3.3952,
+            "afterHit_ms": 440.2049,
+            "recovery": false
+          },
+          {
+            "at_s": 3.6704,
+            "afterHit_ms": 715.413,
+            "recovery": false
+          }
+        ],
+        "samples": 92,
+        "minDynamicMargin_cm": -51.0542,
+        "meanDeficit_cm": 25.5174,
+        "negativeSamples": 77,
+        "negative_pct": 83.6957,
+        "firstNegative_ms": 0,
+        "firstRecovery_ms": null,
+        "peakHorizontalCOM_m_s": 1.7258,
+        "peakAnkle_m_s": 4.8968
+      },
+      "on": {
+        "responsePlanned": true,
+        "plannedLandings": [
+          {
+            "at_s": 3.1684,
+            "afterHit_ms": 213.3775,
+            "recovery": true,
+            "foot": "left",
+            "liftAfterHit_ms": 89.3775
+          },
+          {
+            "at_s": 3.3249,
+            "afterHit_ms": 369.9476,
+            "recovery": true,
+            "foot": "right",
+            "liftAfterHit_ms": 243.9048
+          }
+        ],
+        "samples": 92,
+        "minDynamicMargin_cm": -39.8446,
+        "meanDeficit_cm": 11.1515,
+        "negativeSamples": 60,
+        "negative_pct": 65.2174,
+        "firstNegative_ms": 0,
+        "firstRecovery_ms": 375,
+        "peakHorizontalCOM_m_s": 1.5813,
+        "peakAnkle_m_s": 2.289
+      }
+    },
+    {
+      "event": "elbow I",
+      "defender": "w",
+      "at_s": 3.715,
+      "next": "elbow",
+      "until_s": 4.345,
+      "off": {
+        "responsePlanned": false,
+        "plannedLandings": [
+          {
+            "at_s": 3.8877,
+            "afterHit_ms": 172.7012,
+            "recovery": false
+          },
+          {
+            "at_s": 4.0987,
+            "afterHit_ms": 383.6755,
+            "recovery": false
+          },
+          {
+            "at_s": 4.311,
+            "afterHit_ms": 596.0152,
+            "recovery": false
+          }
+        ],
+        "samples": 76,
+        "minDynamicMargin_cm": -34.5059,
+        "meanDeficit_cm": 17.5172,
+        "negativeSamples": 67,
+        "negative_pct": 88.1579,
+        "firstNegative_ms": 0,
+        "firstRecovery_ms": null,
+        "peakHorizontalCOM_m_s": 0.9934,
+        "peakAnkle_m_s": 3.5144
+      },
+      "on": {
+        "responsePlanned": true,
+        "plannedLandings": [
+          {
+            "at_s": 3.9672,
+            "afterHit_ms": 252.1687,
+            "recovery": true,
+            "foot": "right",
+            "liftAfterHit_ms": 139.1687
+          },
+          {
+            "at_s": 4.1492,
+            "afterHit_ms": 434.1687,
+            "recovery": true,
+            "foot": "left",
+            "liftAfterHit_ms": 314.1687
+          }
+        ],
+        "samples": 76,
+        "minDynamicMargin_cm": -31.7632,
+        "meanDeficit_cm": 11.9928,
+        "negativeSamples": 59,
+        "negative_pct": 77.6316,
+        "firstNegative_ms": 0,
+        "firstRecovery_ms": 525,
+        "peakHorizontalCOM_m_s": 0.9335,
+        "peakAnkle_m_s": 2.5652
+      }
+    },
+    {
+      "event": "elbow II",
+      "defender": "w",
+      "at_s": 4.345,
+      "next": "drive",
+      "until_s": 5.125,
+      "off": {
+        "responsePlanned": false,
+        "plannedLandings": [
+          {
+            "at_s": 4.5395,
+            "afterHit_ms": 194.4875,
+            "recovery": false
+          },
+          {
+            "at_s": 4.7909,
+            "afterHit_ms": 445.9286,
+            "recovery": false
+          },
+          {
+            "at_s": 5.0781,
+            "afterHit_ms": 733.105,
+            "recovery": false
+          }
+        ],
+        "samples": 94,
+        "minDynamicMargin_cm": -62.8142,
+        "meanDeficit_cm": 25.9574,
+        "negativeSamples": 80,
+        "negative_pct": 85.1064,
+        "firstNegative_ms": 0,
+        "firstRecovery_ms": null,
+        "peakHorizontalCOM_m_s": 1.8036,
+        "peakAnkle_m_s": 6.0504
+      },
+      "on": {
+        "responsePlanned": true,
+        "plannedLandings": [
+          {
+            "at_s": 4.5306,
+            "afterHit_ms": 185.6476,
+            "recovery": true,
+            "foot": "left",
+            "liftAfterHit_ms": 61.6476
+          },
+          {
+            "at_s": 4.6835,
+            "afterHit_ms": 338.4848,
+            "recovery": true,
+            "foot": "right",
+            "liftAfterHit_ms": 207.1093
+          }
+        ],
+        "samples": 94,
+        "minDynamicMargin_cm": -52.1084,
+        "meanDeficit_cm": 11.35,
+        "negativeSamples": 42,
+        "negative_pct": 44.6809,
+        "firstNegative_ms": 0,
+        "firstRecovery_ms": 341.6667,
+        "peakHorizontalCOM_m_s": 1.1676,
+        "peakAnkle_m_s": 3.572
+      }
+    },
+    {
+      "event": "shield counter",
+      "defender": "b",
+      "at_s": 6.505,
+      "next": "finish",
+      "until_s": 7.405,
+      "off": {
+        "responsePlanned": false,
+        "plannedLandings": [
+          {
+            "at_s": 6.7618,
+            "afterHit_ms": 256.8224,
+            "recovery": false
+          },
+          {
+            "at_s": 6.9638,
+            "afterHit_ms": 458.7831,
+            "recovery": false
+          }
+        ],
+        "samples": 108,
+        "minDynamicMargin_cm": -129.8207,
+        "meanDeficit_cm": 37.8953,
+        "negativeSamples": 66,
+        "negative_pct": 61.1111,
+        "firstNegative_ms": 0,
+        "firstRecovery_ms": 550,
+        "peakHorizontalCOM_m_s": 4.4509,
+        "peakAnkle_m_s": 8.6414
+      },
+      "on": {
+        "responsePlanned": true,
+        "plannedLandings": [
+          {
+            "at_s": 6.7426,
+            "afterHit_ms": 237.6028,
+            "recovery": true,
+            "foot": "left",
+            "liftAfterHit_ms": 34.8325
+          },
+          {
+            "at_s": 6.9576,
+            "afterHit_ms": 452.6028,
+            "recovery": true,
+            "foot": "right",
+            "liftAfterHit_ms": 247.6028
+          }
+        ],
+        "samples": 108,
+        "minDynamicMargin_cm": -106.9107,
+        "meanDeficit_cm": 34.1298,
+        "negativeSamples": 59,
+        "negative_pct": 54.6296,
+        "firstNegative_ms": 0,
+        "firstRecovery_ms": 491.6667,
+        "peakHorizontalCOM_m_s": 3.0449,
+        "peakAnkle_m_s": 6.7469
+      }
+    }
+  ]
+}

@@ -125,7 +125,7 @@ function upper(f,o){
  const lead=o.lead||0;
  const natural=(.16*moving-.16*guard-.53*load+(ram?-.37:.56)*hit-.25*brace+.24*duck+turn)*live;
  // A small amount of the stride still travels through the shoulder line.
- const twist=mix(natural,-.475+.23*(natural+.16),lead);
+ const twist=mix(natural,-.475+.23*(natural+.16),lead)+(o.guardAngle||0);
  set(j.torso,pitch,twist,(.058*moving-.12*duck+.12*recoil+.10*swing)*live);
  // Cancel the chest twist so that the victim stays in view during a parry.
  j.head.quaternion.copy(j.torso.quaternion).invert().multiply(qrot(tilt*live,glance*live,0));
@@ -338,7 +338,11 @@ function placement(side,k,a,b,beats,distance,variant){
    // Preserve the 100 ms shield contact, then distribute the defender's
    // long retreat over the recovery instead of sprinting through two keys.
    const retreat=beats[i-1].riposte&&side===-1;
-   path.push({x:retreat?.58:x,z:mix(prior.z,p.z,.32),t:retreat?prior.t+.53:mix(prior.t,p.t,.44)});
+   // The striker steps off the line after the block. The defender
+   // follows with a smaller change of line, keeping the next contact.
+   const flank=i===1&&beats.some(b=>b.brawl);
+   const z=flank?(side===1?-.14:-.02):mix(prior.z,p.z,.32);
+   path.push({x:retreat?.58:x,z,t:retreat?prior.t+.53:mix(prior.t,p.t,.44)});
   }
   path.push({...p,t:p.t-.018});
   path.push({...p,t:p.t+.089});
@@ -626,6 +630,41 @@ function mark(actor,victim,e){
  if(e.style==='ram'&&key(victim)==='n')return world(victim.root,V(0,.54,.25));
  return point(victim,e.kind);
 }
+// Timings are relative to the two contacts. The hips and shoulders
+// travel on different clocks. Hit poses and the outcome are unchanged.
+function fencing(o,beats,defending,t){
+ if(defending){
+  // Read the entry with the shoulder and present the shield before
+  // impact. Both feet hold until the incoming hammer has been absorbed.
+  const d=t-beats[0].at;
+  const set=pulse(d,-1.08,-.40,-.06),cover=pulse(d,-.76,-.255,-.015);
+  o.guardAngle=-.105*set+.03*cover;
+  o.dip+=.035*set;
+  o.hipYaw=.07*set;
+  o.exert+=.08*cover;
+  o.brace+=.14*cover;
+  const answer=pulse(d,.12,.34,.58);
+  o.turn-=.22*answer;
+  o.exert+=.08*answer;
+  o.dip+=.019*answer;
+  o.load+=.17*answer;
+ }
+ const press=beats.find(b=>b.kind==='drive');
+ if(!press)return;
+ const u=(t-press.at)/press.duration;
+ if(defending){
+  // Compress at contact, rise with the push and flex into braking.
+  // Keep a little of the rise until the two shields separate.
+  const rise=ease(u,.17,.55)*(1-.7*ease(u,.56,.91))*(1-ease(u,1,1.32));
+  o.dip+=.012*pulse(u,-.25,.155,.40)-.036*rise;
+  o.exert+=.045*rise;
+ }else{
+  const yieldStep=pulse(u,.06,.39,.78);
+  o.dip+=.016*yieldStep;
+  o.exert-=.029*yieldStep;
+ }
+}
+
 function perform(f,path,beats,side,t,final,steps,probe=false){
  const k=key(f),S=scale(f),loss=side<0;
  const correction=steps?.corrections?.find(c=>t>=c.at&&t<c.until);
@@ -723,6 +762,7 @@ function perform(f,path,beats,side,t,final,steps,probe=false){
    o.exert+=rest*(.165-.071*ease(t,final+.49,final+1.23));
    o.turn+=.21*rest;
   }
+  fencing(o,beats,loss,t);
  }
  if(k==='q')o.shot=beats.some(e=>e.style==='bolt'&&e.side===side&&t>=e.at-.64&&t<e.at+.37);
  if(k==='b'&&!loss&&t0>.24)o.turn+=.12*ease(t0,.24,.82);

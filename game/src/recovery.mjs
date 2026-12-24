@@ -33,20 +33,29 @@ export function catchPlan(walk,side,beat,next,reading,track){
  function add(foot,a,b,from,to){
   moves.push({foot,start:atHit+a,land:atHit+b,from,to});
  }
- // Retreat on two rails. The trailing boot first bears the weight.
- // The leading boot recovers underneath the body, then the other brakes.
- // Advance the landings as the dynamic margin deteriorates. Both end
- // anchors are shared with the next guard, so no planted foot is dragged.
- const rear=1,front=0;
- if(long){
-  const landing=.248-.047*need;
-  add(front,.05,landing,start[front],end[front]);
-  add(rear,landing+.008,landing+.210,start[rear],end[rear]);
- }else{
-  const landing=.194-.057*need;
-  add(front,.05,landing,start[front],end[front]);
-  add(rear,landing+.025,.339-.041*need,start[rear],end[rear]);
- }
+ // Choose which shoe can widen the base. In this left-lead guard the
+ // right foot lies on +side*Z. Step out on that side only when both the
+ // measured drift and the next guard agree. A long straight knockback
+ // always has to free the lead foot before it runs out of reach.
+ const opening=side*(end[1].z-start[1].z);
+ const flank=!long&&opening>.20*travel&&side*reading.velocity.z>.15*retreatSpeed;
+ const first=flank?1:0,other=1-first;
+ // All times are relative to contact, in simulation seconds. With room
+ // to pivot, absorb the blow on both feet before opening the stance.
+ // A longer retreat or larger deficit leaves less time for that brace.
+ const rush=clamp((travel-.09)/.10+.25*need);
+ const [hold,swing,transfer,braking]=long
+  ? [.040-.032*need,.206-.020*need,.010,.205]
+  : flank
+   ? [.140-.045*need,.113,.062,.120]
+   : [.100-.052*rush,.124,.034-.017*rush,.124+.010*rush];
+ const land=hold+swing,shift=land+transfer,brakeAt=shift+braking;
+ // The outside foot opens the base before the pelvis settles over it.
+ // Leave a little knee extension available for the sideways reach.
+ const settle=long?.483:flank?Math.min(span-.072,brakeAt+.038+.36*need):brakeAt;
+ const compression=(.014+.021*need)*(flank?.75:1);
+ add(first,hold,land,start[first],end[first]);
+ add(other,shift,brakeAt,start[other],end[other]);
  const until=next.at-.022;
  const events=moves.map(m=>({at:m.land,x:m.to.x,y:.01,z:m.to.z,kind:'step',power:.15+.065*need,side,recovery:true}));
  const origin=track(atHit+.103),goal=track(next.at-.018);
@@ -56,7 +65,7 @@ export function catchPlan(walk,side,beat,next,reading,track){
   const d=t-atHit;
   if(d<=.103||t>=until)return track(t);
   const [x,z]=track(t);
-  const u=at(d,.103,long?.483:.333);
+  const u=at(d,.103,settle);
   const brake=-side*(long?.007+need*.015:.003+need*.012)*Math.sin(PI*u);
   const v=at(d,.103,.189)*(1-at(d,span-.093,span-.022));
   return [blend(x,blend(origin[0],goal[0],u)+brake,v),blend(z,blend(origin[1],goal[1],u),v)];
@@ -78,9 +87,9 @@ export function catchPlan(walk,side,beat,next,reading,track){
    step.swing[i]=arc;
    step.toeOff[i]=roll*clearance;
   }
-  step.shift=.40*(step.swing[1]-step.swing[0]);
+  step.shift=(flank?.10:long?.40:.20)*(step.swing[1]-step.swing[0]);
   const weight=(long?at(d,.006,.074):at(d,.018,.175))*(1-at(d,span-.34,span-.06));
-  return weight*(.014+.021*need);
+  return weight*compression;
  }
  function marker(t,margin){
   if(t<atHit||t>=until)return null;
@@ -90,3 +99,4 @@ export function catchPlan(walk,side,beat,next,reading,track){
  }
  return {side,at:atHit,until,kind:beat.kind,margin:reading.margin,moves,events,root,apply,marker};
 }
+

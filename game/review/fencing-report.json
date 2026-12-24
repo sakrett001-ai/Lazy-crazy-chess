@@ -1,0 +1,114 @@
+{
+  "scene": "HD a4xf4, variant 1, heavy, 120 Hz in simulation time, 30 fps for optional video samples",
+  "definitions": "Entry through 0.86 s. Defender shoulder line in the board plane. Pivots are planned foot anchors. Height and lateral excursion use the midpoint between hip joints. The press ends at the last 120 Hz sample inside contact. Boss gap compares two solved targets, not the entire shield geometry.",
+  "versions": [
+    {
+      "version": "0.13.0",
+      "firstHit_s": 1.175,
+      "release_s": 2.132,
+      "finish_s": 7.405,
+      "entry": {
+        "shoulderSweep_deg": 0.10672,
+        "minLead_cm": 29.09181,
+        "doubleSupport": true,
+        "pivotTravel_cm": 0
+      },
+      "afterBlock": {
+        "lateralRange_cm": 13.98684
+      },
+      "press": {
+        "start_s": 5.125,
+        "samples": 80,
+        "travel_cm": 65.27591,
+        "extrema_cm": [
+          70.5024,
+          70.5024
+        ],
+        "range_cm": 0,
+        "peakAt_s": 5.125,
+        "brake_cm": 0,
+        "bossGap_mm": 0.0031
+      },
+      "catches": [
+        {
+          "at_s": 2.955,
+          "kind": "ram",
+          "foot": "L",
+          "lift_ms": 50
+        },
+        {
+          "at_s": 3.715,
+          "kind": "elbow",
+          "foot": "L",
+          "lift_ms": 50
+        },
+        {
+          "at_s": 4.345,
+          "kind": "elbow",
+          "foot": "L",
+          "lift_ms": 50
+        },
+        {
+          "at_s": 6.505,
+          "kind": "ram",
+          "foot": "L",
+          "lift_ms": 50
+        }
+      ]
+    },
+    {
+      "version": "0.14.0",
+      "firstHit_s": 1.175,
+      "release_s": 2.132,
+      "finish_s": 7.405,
+      "entry": {
+        "shoulderSweep_deg": 5.43493,
+        "minLead_cm": 29.14634,
+        "doubleSupport": true,
+        "pivotTravel_cm": 0
+      },
+      "afterBlock": {
+        "lateralRange_cm": 34.42996
+      },
+      "press": {
+        "start_s": 5.125,
+        "samples": 80,
+        "travel_cm": 65.27591,
+        "extrema_cm": [
+          68.29921,
+          77.112
+        ],
+        "range_cm": 8.81279,
+        "peakAt_s": 5.49167,
+        "brake_cm": 4.62672,
+        "bossGap_mm": 0.00329
+      },
+      "catches": [
+        {
+          "at_s": 2.955,
+          "kind": "ram",
+          "foot": "L",
+          "lift_ms": 89.72098
+        },
+        {
+          "at_s": 3.715,
+          "kind": "elbow",
+          "foot": "R",
+          "lift_ms": 126.76928
+        },
+        {
+          "at_s": 4.345,
+          "kind": "elbow",
+          "foot": "L",
+          "lift_ms": 61.99207
+        },
+        {
+          "at_s": 6.505,
+          "kind": "ram",
+          "foot": "L",
+          "lift_ms": 35.66396
+        }
+      ]
+    }
+  ]
+}

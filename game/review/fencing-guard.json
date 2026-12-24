@@ -1,0 +1,185 @@
+{
+  "hz": 240,
+  "dependencies": {
+    "three": "0.180.0",
+    "three-mesh-bvh": "0.10.1"
+  },
+  "variant": 1,
+  "model": "HD",
+  "timing": "From t=0 through first impact, including exact impact timestamp.",
+  "pairs": [
+    "shield / shield",
+    "attacker shield / own hammer",
+    "defender shield / own hammer",
+    "attacker hammer / defender shield"
+  ],
+  "limits": "Triangle intersection counts at discrete samples. Grip, straps and bodies are not measured.",
+  "rows": [
+    {
+      "color": "wb",
+      "cells": 1,
+      "samples": 196,
+      "hits": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "color": "wb",
+      "cells": 2,
+      "samples": 218,
+      "hits": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "color": "wb",
+      "cells": 3,
+      "samples": 240,
+      "hits": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "color": "wb",
+      "cells": 4,
+      "samples": 262,
+      "hits": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "color": "wb",
+      "cells": 5,
+      "samples": 283,
+      "hits": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "startClearance_mm": [
+        1608.54,
+        178.47,
+        182.84
+      ],
+      "strikeClearance_mm": 46.34
+    },
+    {
+      "color": "wb",
+      "cells": 6,
+      "samples": 305,
+      "hits": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "color": "wb",
+      "cells": 7,
+      "samples": 327,
+      "hits": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "color": "bw",
+      "cells": 1,
+      "samples": 196,
+      "hits": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "color": "bw",
+      "cells": 2,
+      "samples": 218,
+      "hits": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "color": "bw",
+      "cells": 3,
+      "samples": 240,
+      "hits": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "color": "bw",
+      "cells": 4,
+      "samples": 262,
+      "hits": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "color": "bw",
+      "cells": 5,
+      "samples": 283,
+      "hits": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "startClearance_mm": [
+        1603.86,
+        178.47,
+        182.84
+      ],
+      "strikeClearance_mm": 46.34
+    },
+    {
+      "color": "bw",
+      "cells": 6,
+      "samples": 305,
+      "hits": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "color": "bw",
+      "cells": 7,
+      "samples": 327,
+      "hits": [
+        0,
+        0,
+        0,
+        0
+      ]
+    }
+  ]
+}

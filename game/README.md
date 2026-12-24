@@ -1,4 +1,10 @@
-# Живые шахматы · 0.13
+# Живые шахматы · 0.14
+
+**Дуэль ладей** · [Автономная HD-игра](https://github.com/sakrett001-ai/Lazy-crazy-chess/raw/refs/heads/rook-fencing-014/game/Living-Chess-HD.html) · [Сравнение с версией 0.13 и проверка движения](docs/FENCING.md)
+
+В разделе **«Поединки» → «Рукопашная»** чёрная встречает удар левым плечом, белая после блока делает шаг в сторону. При отходе первая нога зависит от направления движения и следующей стойки. Во время толчка чёрная подседает и снова разгибается. Правила взятия и исход поединка сохранены.
+
+## Предыдущие версии
 
 **[Сравнить стойки сверху, 9 с](https://raw.githubusercontent.com/sakrett001-ai/Lazy-crazy-chess/rook-weight-011/game/review/Rooks-Guard-Compare.mp4)** · [Полный бой со звуком, 9,2 с](https://raw.githubusercontent.com/sakrett001-ai/Lazy-crazy-chess/rook-weight-011/game/review/Rooks-Guard.mp4) · [Скачать Living-Chess-HD.html](https://raw.githubusercontent.com/sakrett001-ai/Lazy-crazy-chess/rook-weight-011/game/Living-Chess-HD.html) · [Лёгкая версия](https://raw.githubusercontent.com/sakrett001-ai/Lazy-crazy-chess/rook-weight-011/game/Living-Chess.html)
 
