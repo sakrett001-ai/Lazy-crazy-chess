@@ -1,0 +1,4 @@
+[1:v]scale=1080:608:flags=lanczos,setsar=1,drawbox=x=0:y=0:w=182:h=54:color=0x0E1520@0.90:t=fill,drawtext=fontfile=/usr/share/fonts/truetype/artifacts/inter/Inter_700Bold.ttf:text='0.13  /  БЫЛО':fontsize=22:fontcolor=0xFFCA7B:x=17:y=18[base];
+[2:v]scale=1080:608:flags=lanczos,setsar=1,drawbox=x=0:y=0:w=182:h=54:color=0x0E1520@0.90:t=fill,drawtext=fontfile=/usr/share/fonts/truetype/artifacts/inter/Inter_700Bold.ttf:text='0.14  /  ПРОБА':fontsize=22:fontcolor=0x7EE9D2:x=17:y=18[new];
+[0:v][base]overlay=0:170:shortest=1[upper];
+[upper][new]overlay=0:1142:shortest=1,format=yuv420p,setpts=2*PTS,fps=30,tpad=stop_mode=clone:stop_duration=0.2[out]

@@ -61,3 +61,19 @@ node scripts/recovery-report.mjs > recovery.json
 [Сравнение сборок](../review/fencing-report.json) · [План шагов и оценка баланса](../review/fencing-recovery.json) · [Проверка пересечений при входе](../review/fencing-guard.json)
 
 В файле оценки баланса поля off и on сравнивают отключённый и включённый планировщик внутри одной версии. Для сравнения версий берите значения on из обеих сборок.
+
+## Сравнительный видеоролик
+
+Сверху идёт 0.13, снизу 0.14. Сравнение охватывает первые 220 кадров двух боёв при половинной скорости. В круге отмечен центр таза, поперечная черта соединяет плечи. Короткие метки соответствуют опорным точкам стоп. Пустые метки показывают перенос. Контуры щитов в первой части условные. Во время толчка схема сменяется графиком высоты таза. График построен по кадрам, итоговые числа рассчитаны при 120 Гц.
+
+Для воспроизведения используйте два локальных ролика одинакового формата, 1280 × 720 при 30 кадрах в секунду, без подписей и монтажа перед движением. В примере они названы control.mp4 и test.mp4. Подписи требуют двух шрифтов Inter, обычного и полужирного. Пути к ним указаны в начале сценария и в фильтре FFmpeg. Пакет для отрисовки схем нужен только при подготовке разбора.
+
+```sh
+work=$(mktemp -d)
+npm install --prefix "$work" --no-audit --no-fund @napi-rs/canvas@1.2.1
+node scripts/fencing-report.mjs --frames /path/to/0.13/game . > "$work/both.json"
+NODE_PATH="$work/node_modules" node scripts/fencing-overlay.cjs "$work/both.json" "$work/plates"
+ffmpeg -framerate 30 -i "$work/plates/%04d.png" -i control.mp4 -i test.mp4 \
+  -filter_complex_script scripts/fencing-compare.ff -map '[out]' -an -frames:v 440 \
+  -c:v libx264 -crf 17 -pix_fmt yuv420p -movflags +faststart compare.mp4
+```

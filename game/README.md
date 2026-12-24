@@ -4,6 +4,10 @@
 
 В разделе **«Поединки» → «Рукопашная»** чёрная встречает удар левым плечом, белая после блока делает шаг в сторону. При отходе первая нога зависит от направления движения и следующей стойки. Во время толчка чёрная подседает и снова разгибается. Правила взятия и исход поединка сохранены.
 
+[Смотреть весь бой, 9 с](https://raw.githubusercontent.com/sakrett001-ai/Lazy-crazy-chess/rook-fencing-014/game/review/Rooks-Fencing-web.mp4) · [Сравнить версии в замедлении, 15 с](https://raw.githubusercontent.com/sakrett001-ai/Lazy-crazy-chess/rook-fencing-014/game/review/Rooks-Fencing-Compare-web.mp4)
+
+В разборе сверху идёт 0.13, снизу 0.14. На схеме видно, какая нога переставляется первой. Во время толчка график показывает высоту таза чёрной. В полном ролике использована исходная звуковая дорожка 0.13. Звук некоторых шагов белой опережает постановку стопы на один-два кадра.
+
 ## Предыдущие версии
 
 **[Сравнить стойки сверху, 9 с](https://raw.githubusercontent.com/sakrett001-ai/Lazy-crazy-chess/rook-weight-011/game/review/Rooks-Guard-Compare.mp4)** · [Полный бой со звуком, 9,2 с](https://raw.githubusercontent.com/sakrett001-ai/Lazy-crazy-chess/rook-weight-011/game/review/Rooks-Guard.mp4) · [Скачать Living-Chess-HD.html](https://raw.githubusercontent.com/sakrett001-ai/Lazy-crazy-chess/rook-weight-011/game/Living-Chess-HD.html) · [Лёгкая версия](https://raw.githubusercontent.com/sakrett001-ai/Lazy-crazy-chess/rook-weight-011/game/Living-Chess.html)
